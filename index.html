@@ -289,6 +289,13 @@ const TOURPT={"THE MEGA TEENY TOURNAMENT CHAMPIONSHIP":"MEGA MINI CAMPEONATO","B
 const IMG=(k,u)=>`img/${k}_${u}.webp`;
 const TOUR=["THE MEGA TEENY TOURNAMENT CHAMPIONSHIP","Booster Gold's Real Hollywood Assistant Tryouts","Brain's Birthday Tournament","Jump City Lil Puppy Playtime Tournament","Mr. Chibi's Super Tough Tournament of Sponsorship","Slade's Unexpected and Climactic Final Tournament of Doom","UpTown Tournament","The Atlantean Fishtastic Tourney of the Sea","Jump City Back Alley Invitational","The J.C.C. Jailbird Tourney","The Cobblepot Winter Classic","Bane's Pretty Cool Tournament","Alfred Tournament","For The Birds Tournament","Martian Manhunter's Also Pretty Cool Tournament"];
 
+const TUT_OLD=["FirstSwipe","FindFirstShop","ShopTutorialPart1","ShopTutorialPart2","ShopTutorialPart3","ShopTutorialPart4","ShopTutorialPart5","ShopTutorialPart6","ShopTutorialPart7","ShopTutorialPart8","CityBattleNPC","CityBattleNPCPart2","ShopTutorial2Start","ShopTutorial2ChooseNextFigure","ShopTutorial2SwipeToFront","ShopTutorial2SwipeToBack","ShopTutorial2PlaceInCart","ShopTutorial2CheckOut","ShopTutorial2Finished","CityTutorialViewMapStart","CityTutorialAfterMap"];
+const TUT_NEW=["BattleTutorial1","BattleTutorial2","PrebattlePart1","PreBattlePart2","CharacterSwitchTutorial","FirstCastTutorial","FirstChannelTutorial","FirstTofuTutorial","EnhanceFigureTower","LODCommunicatorTutorial","AbilityCustomization","ModChipTowerEquip","ModChipCityEquip","AccessoryTowerEquip","AccessoryPreBattle","AccessoryBattleUsage","AccessoryBattle100Percent"];
+const TUT_STEP=["First Battle","Battle Tutorial Part 2","Drag Character to Handheld","Check Character Pre-Battle Info","Character Switch","First Cast","First Channel","First Tofu","Enhance Fig Tower","LOD Com","Customize Abilities","Mod Chip Tower Equip","Equip New ModChip","Accessory Tower Equip","Accessory PreBattle Equip and Usage","Accessory Battle How to Charge","Accessory Battle Use At 100%"];
+const TUT_INT=["PLAYED_TT2_INTRO","GAME_PLAYED_FIRSTMAP_TUTORIAL","GAME_PLAYED_COMM_TUTORIAL","GAME_PLAYED_GLINT_TUTORIAL"];
+const TUT_TRIG=["PLAYER_PLAYED_INTRO_SEQUENCE","FirstBattleTutorial","SecondBattleTutorial","tutorialFirstBattle","tutorialSecondBattle","tutorialEnhancement","tutorialEnhancementUnlocked","tutorialFirstModChip","tutorialFirstModChipFound","tutorialSquadFull","tutorialCastAbility","tutorialTofu"];
+const TUT_ACC=["AccessoryTowerEquip","AccessoryPreBattle","AccessoryBattleUsage","AccessoryBattle100Percent"];
+const TUT_ACC_STEP=["Accessory Tower Equip","Accessory PreBattle Equip and Usage","Accessory Battle How to Charge","Accessory Battle Use At 100%"];
 /* ===== save do TT2 ===== */
 const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const b64e=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
@@ -372,9 +379,37 @@ class Save{
   this.setClsList('activeMissions',this.clsList('activeMissions').refs.filter(r=>!want.has(g(this.P.d(r),'uid'))))}
  activeMissions(){return this.clsList('activeMissions').refs.map(r=>g(this.P.d(r),'uid'))}
  kvStr(key){const o=this.G.byClass('SerializedStringData').find(o=>this.G.d(g(o,'key')).txt===key);return o?this.G.d(g(o,'value')):null}
+ /* ---- GameData (chaves de inteiro) e gatilhos do jogador ---- */
+ gnid(){if(!this.gnext)this.gnext=Math.max(...Object.keys(this.G.objs).map(Number))+1;return this.gnext++}
+ getInt(key){const o=this.G.byClass('SerializedIntData').find(o=>this.G.d(g(o,'key')).txt===key);return o?g(o,'value'):null}
+ setInt(key,v){const all=this.G.byClass('SerializedIntData'),o=all.find(o=>this.G.d(g(o,'key')).txt===key);if(o){st(o,'value',v);return}
+  const d=all.find(x=>x.rt!==1),gd=this.G.byClass('GameData')[0],arr=this.G.d(g(gd,'keyValueIntData'));
+  const str={k:'str',oid:this.gnid(),txt:key};this.G.objs[str.oid]=str;
+  const n={T:'C',oid:this.gnid(),mid:d.oid,meta:d.meta,values:[str,v],rt:1};this.G.objs[n.oid]=n;this.G.top.splice(this.G.top.length-1,0,n);
+  const items=arr.items.filter(x=>x.k!=='nullm');items.push({k:'ref',ref:n.oid});arr.items=items;arr.lens=[items.length]}
+ triggers(){const L=this.P.d(g(this.pd,'triggers')),a=this.P.d(g(L,'_items')),out=[];
+  for(const x of a.items){if(x.k==='nullm')for(let j=0;j<x.n;j++)out.push(null);else out.push(this.P.d(x).txt)}return out.slice(0,g(L,'_size'))}
+ addTriggers(names){const have=new Set(this.triggers()),L=this.P.d(g(this.pd,'triggers')),a=this.P.d(g(L,'_items'));
+  const items=[];let c=0;for(const x of a.items){if(x.k==='nullm')continue;if(c<g(L,'_size'))items.push(x);c++}
+  let added=0;for(const t of names)if(!have.has(t)){const r={k:'str',oid:this.nid(),txt:t};this.P.objs[r.oid]=r;items.push(r);have.add(t);added++}
+  if(!added)return 0;const n=items.length,cap=Math.max(4,2**Math.ceil(Math.log2(n))),pad=cap-n;
+  a.items=pad?[...items,{k:'nullm',n:pad,big:pad>255}]:items;a.n=cap;if(a.lens)a.lens=[cap];
+  st(L,'_size',n);st(L,'_version',g(L,'_version')+1);return added}
+ /* tutoriais (lista tirada do jogo: CoreGameTutorial.Step + Tutorial_* em Data/Tutorials + TutorialBase) */
+ tutDone(){return TUT_NEW.filter(t=>this.getInt(t+'_Complete')===1).length+TUT_OLD.filter(t=>this.getInt(t+'_Complete')===1).length}
+ skipTutorials(){for(const t of[...TUT_OLD,...TUT_NEW,...TUT_STEP])this.setInt(t+'_Complete',1);for(const k of TUT_INT)this.setInt(k,1);
+  this.addTriggers([...TUT_NEW.map(t=>t+'_Complete'),...TUT_TRIG])}
+ /* acessórios: o jogo lista na tela de escolha os acessórios do INVENTÁRIO (Player.accessoryItems = inventory filtrado).
+    accessoriesAcquired sozinho não basta. Mantém os dois iguais. */
+ syncAcc(){const want=new Set(this.il(this.pd,'accessoriesAcquired')),AU=new Set(ACC.map(a=>a[0])),{refs}=this.clsList('inventory');
+  const keep=[],seen=new Set();let ch=false;
+  for(const r of refs){const id=g(this.P.d(r),'itemID');if(AU.has(id)){if(!want.has(id)||seen.has(id)){ch=true;continue}seen.add(id)}keep.push(r)}
+  for(const u of want)if(AU.has(u)&&!seen.has(u)){keep.push({k:'ref',ref:this.newObj('InventoryItemData',[u,1],['itemID','count'],[0,0],[8,8]).oid});ch=true}
+  if(ch)this.setClsList('inventory',keep);
+  if(want.size){this.addTriggers(['ActivateAccessoryTutorial',...TUT_ACC.map(t=>t+'_Complete')]);for(const t of TUT_ACC)this.setInt(t+'_Complete',1);for(const t of TUT_ACC_STEP)this.setInt(t+'_Complete',1)}}
  normInv(){const inv=this.inv(),multi=this.clsList('inventory').refs.some(r=>{const x=this.P.d(r);return g(x,'count')>1&&CHN[g(x,'itemID')]});
   if(multi)for(const[k,n]of Object.entries(inv))if(CHN[k])this.setItem(+k,n)}
- bytes(){this.normInv();const body=this.P.body(),size=2**Math.ceil(Math.log2(body.length)),inner=new Uint8Array(size);inner.set(body);
+ bytes(){this.normInv();this.syncAcc();const body=this.P.body(),size=2**Math.ceil(Math.log2(body.length)),inner=new Uint8Array(size);inner.set(body);
   this.G.d(g(this.kv,'value')).txt=b64e(inner);return this.G.dump()}
 }
 </script>
@@ -588,6 +623,9 @@ function renderJog(){const p=S.pd,sk=S.kvStr('GAME_SKIN_NAME');
  <label>Moedas arco-íris<input type="number" id="j_rain" value="${g(p,'rainbowCurrency')}"></label>
  <label>Dia no jogo<input type="number" id="j_day" value="${g(p,'currentDay')}"></label></div>
  <p class="note">Mudanças nesta aba valem na hora. O nome que aparece no online fica na aba Online.</p></div>
+ <div class="panel"><h2>Tutoriais</h2><p class="note">${S.tutDone()} de ${TUT_OLD.length+TUT_NEW.length} tutoriais já marcados como feitos.</p>
+ <button id="j_tut" style="background:var(--pink);color:#fff;width:100%">Pular todos os tutoriais</button>
+ <p class="note">Marca como feitos todos os tutoriais do jogo (batalha, loja, mapa, comunicador, melhorias, chips, habilidades e acessórios), do mesmo jeito que o botão escondido "Complete All Tutorials" do próprio jogo. Não mexe em missões nem em bonecos.</p></div>
  <div class="panel"><h2>Titã que você escolheu no começo</h2>
  ${sk?`<div class="seg">${Object.entries(SKN).map(([k,n])=>`<button data-sk="${k}" aria-pressed="${sk.txt===k}">${n}</button>`).join('')}</div>
  <label class="list" style="margin-top:10px"><label><input type="checkbox" id="tcFix" checked> Ajustar as missões "Ciclo do Tempo" (o jogo deixa aberta só a do Titã escolhido)</label></label>
@@ -595,7 +633,8 @@ function renderJog(){const p=S.pd,sk=S.kvStr('GAME_SKIN_NAME');
 $('pJog').oninput=e=>{const p=S.pd,v=e.target.value;
  if(e.target.id==='j_name')S.P.d(g(p,'name')).txt=v;
  if(e.target.id==='j_coin')st(p,'currency',+v|0);if(e.target.id==='j_rain')st(p,'rainbowCurrency',+v|0);if(e.target.id==='j_day')st(p,'currentDay',+v|0)};
-$('pJog').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,sk=S.kvStr('GAME_SKIN_NAME');sk.txt=k;
+$('pJog').onclick=e=>{if(e.target.id==='j_tut'){S.skipTutorials();say('Tutoriais pulados. Baixe o save para levar ao jogo.');renderJog();return}
+ const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,sk=S.kvStr('GAME_SKIN_NAME');sk.txt=k;
  mDraft=null;if($('tcFix').checked){const done=new Set(S.doneMissions());for(const[t,us]of Object.entries(TC))us.forEach(u=>t===k?done.delete(u):done.add(u));S.setDone([...done])}
  say('Titã inicial: '+SKN[k]);renderJog()};
 
@@ -603,6 +642,7 @@ $('pJog').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k
 const ACC_CUT=new Set([41]);
 function renderAce(){const have=S.il(S.pd,'accessoriesAcquired');
  $('pAce').innerHTML=`<div class="panel"><h2>Acessórios</h2><div class="tb"><button id="a_all">Marcar todos</button><button id="a_none">Desmarcar todos</button></div>
+ <p class="note">O jogo só deixa escolher os acessórios que também estão no inventário. Ao baixar, o editor coloca cada acessório marcado no inventário e marca o tutorial de acessórios como feito.</p>
  <div class="list">${ACC.map(([u,n])=>{const cut=ACC_CUT.has(u),dis=cut&&!brk&&!have.includes(u);return `<label style="${cut?'opacity:.75':''}"><input type="checkbox" data-a="${u}" ${have.includes(u)?'checked':''} ${dis?'disabled':''}>${pic('acc',u,40)}<span>${esc(n)}${cut?'<br><span class="note">Cortado do jogo: usa ícone e modelo da Kryptonita. Só no modo quebrado.</span>':''}</span></label>`}).join('')}</div></div>`}
 $('pAce').onchange=()=>{S.setIl(S.pd,'accessoriesAcquired',[...$('pAce').querySelectorAll('[data-a]:checked')].map(x=>+x.dataset.a))};
 $('pAce').onclick=e=>{if(e.target.id==='a_all'||e.target.id==='a_none'){S.setIl(S.pd,'accessoriesAcquired',e.target.id==='a_all'?ACC.map(a=>a[0]).filter(u=>brk||!ACC_CUT.has(u)):[]);renderAce()}};
