@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor de save TT2</title>
+<meta name="claude:search" content="Editor visual de save do jogo Mini Titãs 2 (Teeny Titans 2 / Teen Titans GO Figure!). Você abre o arquivo .sav, adiciona várias figuras (inclusive repetidas), edita em massa níveis, upgrades de status, habilidades douradas e chips, além de moedas, acessórios, missões e dados do online, e baixa o save editado. Tela colorida estilo quadrinho com cartões dos bonecos e um modo quebrado separado para passar dos limites do jogo.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e52e84">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff7fb,#160a12);--card:light-dark(#ffffff,#241520);--ink:light-dark(#1d0f18,#fbeef5);--mut:light-dark(#7a5a6c,#c9a9bb);--pink:#e52e84;--yel:#ffcc00;--teal:#00bcd4;--red:#e53935;--line:light-dark(#f1d3e2,#3d2333)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Bangers,Impact,sans-serif;letter-spacing:.5px;font-weight:400;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;border:0;border-radius:12px;padding:0 16px;font-weight:900;cursor:pointer;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input[type=number],input[type=text],input[type=search]{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;width:100%}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{background:var(--pink);color:#fff;padding:14px 16px 0}
+#top .row{max-width:1240px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#top h1{font-size:40px;flex:1 1 220px;text-shadow:3px 3px 0 #9d1458}
+#top button{background:#fff;color:var(--pink);box-shadow:3px 3px 0 #9d1458}
+#top button.pri{background:var(--yel);color:#1d0f18}
+#tabs{max-width:1240px;margin:12px auto 0;display:flex;gap:4px;overflow-x:auto}
+#tabs button{border-radius:12px 12px 0 0;background:#c21f6b;color:#fff;box-shadow:none;flex:none}
+#tabs button[aria-selected=true]{background:var(--bg);color:var(--pink)}
+#broken{display:flex;align-items:center;gap:8px;background:#1d0f18;color:var(--yel);border-radius:12px;padding:0 12px;min-height:44px;font-weight:900;cursor:pointer;box-shadow:3px 3px 0 #9d1458}
+#broken input{width:22px;height:22px;accent-color:var(--red)}
+body.brk #broken{background:var(--red);color:#fff;background-image:repeating-linear-gradient(45deg,transparent 0 10px,rgba(0,0,0,.18) 10px 20px)}
+</style>
+<header id="top">
+  <div class="row">
+    <h1>Editor de save TT2</h1>
+    <button id="openBtn">Abrir save</button>
+    <button id="saveBtn" class="pri hide">Baixar save editado</button>
+    <label id="broken" class="hide"><input type="checkbox" id="brokenChk"> Modo quebrado</label>
+    <input type="file" id="file" class="hide">
+  </div>
+  <nav id="tabs" class="hide" role="tablist"></nav>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:18px 16px 60px}
+#intro{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:center;padding-top:10px}
+#drop{border:4px dashed var(--pink);border-radius:24px;padding:40px 20px;text-align:center;background:var(--card);cursor:pointer}
+#drop h2{font-size:44px;color:var(--pink)}
+#intro ol{padding-left:20px;margin:8px 0}
+#intro li{margin:6px 0}
+.note{color:var(--mut);font-size:14px}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d0f18;color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;z-index:50;max-width:92vw}
+</style>
+<main>
+  <section id="intro">
+    <div id="drop" role="button" tabindex="0">
+      <h2>Toque para abrir o seu .sav</h2>
+      <p>Ou arraste o arquivo para cá. Funciona com <b>TT2.sav</b> e com os <b>TT2_Preset_N.sav</b> do mod.</p>
+    </div>
+    <div>
+      <h3 style="font-size:28px">Como usar</h3>
+      <ol>
+        <li>No jogo, abra o menu de save do mod e use o botão <b>EXPORT</b> (exportar) num preset.</li>
+        <li>Abra o arquivo aqui e edite o que quiser.</li>
+        <li>Toque em <b>Baixar save editado</b>. Ele sai como <b>.txt</b>: é o mesmo arquivo, o IMPORT do mod aceita assim mesmo.</li>
+        <li>No jogo, use <b>IMPORT</b> (importar) num preset vazio e depois <b>LOAD &amp; PLAY</b> (carregar e jogar).</li>
+      </ol>
+      <p class="note">Tudo roda no seu aparelho; o save não é enviado para lugar nenhum. Guarde sempre uma cópia do original.</p>
+    </div>
+  </section>
+
+<style>
+.tb{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.tb input[type=search]{flex:1 1 200px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.fig{position:relative;background:var(--card);border-radius:16px;padding:12px 12px 12px 12px;box-shadow:inset 0 0 0 2px var(--line);cursor:pointer;text-align:left;display:grid;gap:6px;min-height:0;font-weight:400}
+.fig.off{opacity:.55}
+.fig .nm{font-family:Bangers,Impact,sans-serif;font-size:22px;line-height:1.05}
+.fig .lv{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}
+.bars{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.bars i{height:8px;border-radius:4px;background:var(--line);position:relative;overflow:hidden}
+.bars i b{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.r0{--rc:#9e9e9e}.r1{--rc:#00b248}.r2{--rc:#0091ea}.r3{--rc:#9c27b0}.r4{--rc:#ff8f00}.r5{--rc:#e53935}
+.fig{border-top:6px solid var(--rc)}
+.fig .ck{position:absolute;top:6px;right:6px;width:44px;height:44px;display:grid;place-items:center}.fig .ck input{width:24px;height:24px;accent-color:var(--pink)}
+.fig.sel{box-shadow:inset 0 0 0 3px var(--pink)}
+.pick{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:6px 10px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 2px var(--line);border-left:6px solid var(--rc)}
+.pick.on{box-shadow:inset 0 0 0 3px var(--pink)}
+.qty{display:flex;align-items:center;gap:4px}.qty button{width:44px;padding:0;font-size:20px}.qty b{width:2ch;text-align:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button[aria-pressed=true]{background:#ffcc00;color:#1d0f18;box-shadow:inset 0 0 0 2px #b38f00}
+select{min-height:44px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px;width:100%;font-size:16px}
+.sec{border-top:2px solid var(--line);margin-top:16px;padding-top:12px}.sec h3{font-size:24px;margin-bottom:6px}
+.fh{display:flex;gap:10px;align-items:center}.pt{border-radius:12px;flex:none;background:var(--line)}.ci{vertical-align:middle;border-radius:6px}
+.fig .lv{flex-wrap:wrap;gap:4px}
+.chipg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:6px;max-height:300px;overflow:auto;padding:2px}
+.cg{display:flex;gap:8px;align-items:center;text-align:left;font-weight:700;font-size:14px;padding:6px 8px;min-height:56px}
+.cg img{border-radius:8px;flex:none}.cg small{display:block;font-weight:400;color:var(--mut)}
+.cg[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--pink);background:color-mix(in srgb,var(--pink) 10%,var(--card))}
+.nochip{width:44px;height:44px;display:grid;place-items:center;border-radius:8px;background:var(--line);font-size:22px;flex:none}
+.save-bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--yel);color:#1d0f18;padding:10px 12px;border-radius:14px;margin-bottom:12px;font-weight:900}
+.save-bar button{min-height:40px}
+.tag{font-size:12px;font-weight:900;padding:2px 8px;border-radius:99px;background:var(--rc);color:#fff;justify-self:start}
+</style>
+  <section id="pFig" class="hide">
+    <div class="tb">
+      <input type="search" id="q" placeholder="Buscar boneco…" aria-label="Buscar boneco">
+      <button id="addBtn" class="pri" style="background:var(--pink);color:#fff">+ Adicionar bonecos</button>
+    </div>
+    <div class="chips" id="ffl" style="margin-bottom:10px"><button data-ff="all" aria-pressed="true">Todos</button><button data-ff="fav" aria-pressed="false">♥ Favoritos</button><button data-ff="max" aria-pressed="false">Nível 20</button><button data-ff="low" aria-pressed="false">Abaixo do 20</button></div>
+    <div class="tb" id="selBar">
+      <button id="selAll">Selecionar todos</button>
+      <button id="selNone">Limpar seleção</button>
+      <button id="bulkBtn" style="background:var(--ink);color:var(--bg)">Editar selecionadas (0)</button>
+    </div>
+    <p class="note" id="figCount"></p>
+    <div id="grid"></div>
+  </section>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(20,5,14,.55);display:flex;justify-content:center;align-items:flex-end;z-index:20}
+#sheet>div{background:var(--bg);width:min(720px,100%);max-height:92vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px 28px;border-top:8px solid var(--rc)}
+#sheet h2{font-size:38px}
+.st{display:grid;grid-template-columns:7.5em 44px 1fr 44px;gap:8px;align-items:center;margin:8px 0}
+.st .v{text-align:center;font-weight:900}
+.st .v small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.st button{padding:0;font-size:22px}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;grid-column:1/-1}
+.meter b{display:block;height:100%;background:var(--pink)}
+.pts{font-weight:900;font-size:18px;margin:10px 0}
+.pts.over{color:var(--red)}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:10px 0}
+.row2 label{display:grid;gap:4px;font-size:14px;color:var(--mut);font-weight:700}
+.brkbox{border:3px dashed var(--red);border-radius:16px;padding:12px;margin-top:14px;background-image:repeating-linear-gradient(45deg,transparent 0 14px,color-mix(in srgb,var(--red) 7%,transparent) 14px 28px)}
+.brkbox h3{color:var(--red);font-size:24px}
+.lvrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lvrow input[type=range]{flex:1 1 180px;accent-color:var(--pink);height:44px}
+.lvrow b{font-size:28px;font-family:Bangers,Impact,sans-serif;width:2.2em;text-align:center}
+</style>
+  <div id="sheet" class="hide"><div id="sheetIn"></div></div>
+
+<style>
+.panel{background:var(--card);border-radius:18px;padding:16px;box-shadow:inset 0 0 0 2px var(--line);margin-bottom:14px}
+.panel h2{font-size:30px;margin-bottom:8px}
+.list{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.list label{display:flex;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border-radius:10px;background:var(--bg)}
+.list input{width:22px;height:22px;accent-color:var(--pink);flex:none}
+.warn{border-left:6px solid var(--yel);padding:8px 12px;background:color-mix(in srgb,var(--yel) 14%,transparent);border-radius:8px;font-size:15px}
+</style>
+  <section id="pChip" class="hide"></section>
+  <section id="pJog" class="hide"></section>
+  <section id="pAce" class="hide"></section>
+  <section id="pHis" class="hide"></section>
+  <section id="pOn" class="hide"></section>
+  <div id="msg" class="hide" role="status"></div>
+</main>
+
+<script id="core">
+/* ===== MS-NRBF (.NET BinaryFormatter): leitura/escrita com ida-e-volta exata ===== */
+const TD=new TextDecoder(),TE=new TextEncoder();
+class Rd{constructor(u){this.u=u;this.p=0;this.d=new DataView(u.buffer,u.byteOffset,u.byteLength)}
+ b(){return this.u[this.p++]} i(){const v=this.d.getInt32(this.p,true);this.p+=4;return v}
+ raw(n){const s=this.u.subarray(this.p,this.p+n);this.p+=n;return s}
+ s(){let n=0,sh=0,x;do{x=this.b();n|=(x&127)<<sh;sh+=7}while(x&128);return TD.decode(this.raw(n))}}
+class Wr{constructor(){this.a=new Uint8Array(1<<16);this.n=0}
+ g(k){if(this.n+k>this.a.length){const z=new Uint8Array(Math.max(this.a.length*2,this.n+k));z.set(this.a);this.a=z}}
+ b(v){this.g(1);this.a[this.n++]=v} i(v){this.g(4);new DataView(this.a.buffer).setInt32(this.n,v,true);this.n+=4}
+ raw(u){this.g(u.length);this.a.set(u,this.n);this.n+=u.length}
+ s(t){const u=TE.encode(t);let n=u.length;do{let x=n&127;n>>>=7;this.b(n?x|128:x)}while(n);this.raw(u)}
+ out(){return this.a.slice(0,this.n)}}
+const PS={1:1,2:1,6:8,7:2,8:4,9:8,10:1,11:4,12:8,13:8,14:2,15:4,16:8};
+function rp(r,t){
+ if(t===18||t===5)return r.s();
+ if(t===3){const f=r.u[r.p],n=f<128?1:f<224?2:f<240?3:4;return TD.decode(r.raw(n))}
+ if(t===8)return r.i();
+ if(t===1)return r.b()!==0;
+ return {raw:r.raw(PS[t]).slice()};}
+function wp(w,t,v){
+ if(t===18||t===5)return w.s(v);
+ if(t===3)return w.raw(TE.encode(v));
+ if(t===8)return w.i(v|0);
+ if(t===1)return w.b(v?1:0);
+ w.raw(v.raw);}
+const isCls=x=>x&&x.T==='C';
+class Doc{
+ constructor(u){this.r=new Rd(u);this.meta={};this.objs={};this.top=[];
+  for(;;){const x=this.rec();this.top.push(x);if(x.k==='end')break}
+  this.tail=u.slice(this.r.p);delete this.r}
+ reg(o){this.objs[o.oid]=o;return o}
+ rec(){const r=this.r,t=r.b();
+  switch(t){
+  case 0:return{k:'hdr',raw:r.raw(16).slice()};
+  case 12:return{k:'lib',lid:r.i(),name:r.s()};
+  case 11:return{k:'end'};case 10:return{k:'null'};
+  case 13:return{k:'nullm',n:r.b(),big:false};case 14:return{k:'nullm',n:r.i(),big:true};
+  case 9:return{k:'ref',ref:r.i()};
+  case 6:return this.reg({k:'str',oid:r.i(),txt:r.s()});
+  case 8:{const pt=r.b();return{k:'mpt',pt,v:rp(r,pt)}}
+  case 1:case 2:case 3:case 4:case 5:{
+   let oid,mid=null,m;
+   if(t===1){oid=r.i();mid=r.i();m=this.meta[mid]}
+   else{oid=r.i();const name=r.s(),n=r.i(),names=[];for(let j=0;j<n;j++)names.push(r.s());
+    m={name,names};
+    if(t===5||t===4){const bts=[...r.raw(n)],add=[];
+     for(const bt of bts)add.push(bt===0||bt===7?r.b():bt===3?r.s():bt===4?[r.s(),r.i()]:null);
+     m.bts=bts;m.add=add}
+    if(t===5||t===3)m.lib=r.i();this.meta[oid]=m}
+   const vals=[];for(let j=0;j<m.names.length;j++)vals.push(m.bts&&m.bts[j]===0?rp(r,m.add[j]):this.rec());
+   return this.reg({T:'C',oid,mid,meta:m,values:vals,rt:t})}
+  case 15:{const oid=r.i(),n=r.i(),pt=r.b(),items=[];for(let j=0;j<n;j++)items.push(rp(r,pt));return this.reg({k:'arrp',oid,pt,items})}
+  case 16:case 17:{const oid=r.i(),n=r.i(),items=[];let c=0;while(c<n){const x=this.rec();items.push(x);c+=x.k==='nullm'?x.n:1}
+   return this.reg({k:t===16?'arro':'arrs',oid,n,items})}
+  case 7:{const oid=r.i(),at=r.b(),rank=r.i(),lens=[];for(let j=0;j<rank;j++)lens.push(r.i());
+   let lbs=null;if(at===3||at===4||at===5){lbs=[];for(let j=0;j<rank;j++)lbs.push(r.i())}
+   const bt=r.b(),add=bt===0||bt===7?r.b():bt===3?r.s():bt===4?[r.s(),r.i()]:null;
+   const n=lens.reduce((a,b)=>a*b,1),items=[];
+   if(bt===0)for(let j=0;j<n;j++)items.push(rp(r,add));
+   else{let c=0;while(c<n){const x=this.rec();items.push(x);c+=x.k==='nullm'?x.n:1}}
+   return this.reg({k:'arrb',oid,at,lens,lbs,bt,add,items})}
+  }
+  throw new Error('registro desconhecido '+t+' em '+(r.p-1))}
+ dump(){const w=new Wr();for(const x of this.top)this.w(w,x);const o=w.out(),z=new Uint8Array(o.length+this.tail.length);z.set(o);z.set(this.tail,o.length);return z}
+ body(){const w=new Wr();for(const x of this.top)this.w(w,x);return w.out()}
+ w(w,x){
+  if(isCls(x)){const m=x.meta;
+   if(x.rt===1){w.b(1);w.i(x.oid);w.i(x.mid)}
+   else{w.b(x.rt);w.i(x.oid);w.s(m.name);w.i(m.names.length);for(const n of m.names)w.s(n);
+    if(x.rt===5||x.rt===4){for(const bt of m.bts)w.b(bt);
+     m.bts.forEach((bt,j)=>{const a=m.add[j];if(bt===0||bt===7)w.b(a);else if(bt===3)w.s(a);else if(bt===4){w.s(a[0]);w.i(a[1])}})}
+    if(x.rt===5||x.rt===3)w.i(m.lib)}
+   x.values.forEach((v,j)=>m.bts&&m.bts[j]===0?wp(w,m.add[j],v):this.w(w,v));return}
+  switch(x.k){
+  case'hdr':w.b(0);w.raw(x.raw);break;
+  case'lib':w.b(12);w.i(x.lid);w.s(x.name);break;
+  case'end':w.b(11);break;case'null':w.b(10);break;
+  case'nullm':if(x.big){w.b(14);w.i(x.n)}else{w.b(13);w.b(x.n)}break;
+  case'ref':w.b(9);w.i(x.ref);break;
+  case'str':w.b(6);w.i(x.oid);w.s(x.txt);break;
+  case'mpt':w.b(8);w.b(x.pt);wp(w,x.pt,x.v);break;
+  case'arrp':w.b(15);w.i(x.oid);w.i(x.items.length);w.b(x.pt);for(const v of x.items)wp(w,x.pt,v);break;
+  case'arro':case'arrs':w.b(x.k==='arro'?16:17);w.i(x.oid);w.i(x.n);for(const v of x.items)this.w(w,v);break;
+  case'arrb':w.b(7);w.i(x.oid);w.b(x.at);w.i(x.lens.length);for(const l of x.lens)w.i(l);
+   if(x.lbs)for(const l of x.lbs)w.i(l);w.b(x.bt);
+   if(x.bt===0||x.bt===7)w.b(x.add);else if(x.bt===3)w.s(x.add);else if(x.bt===4){w.s(x.add[0]);w.i(x.add[1])}
+   if(x.bt===0)for(const v of x.items)wp(w,x.add,v);else for(const v of x.items)this.w(w,v);break;
+  default:throw new Error('tipo '+x.k)}}
+ d(v){while(v&&v.k==='ref')v=this.objs[v.ref];return v}
+ byClass(n){return Object.values(this.objs).filter(o=>isCls(o)&&o.meta.name===n)}}
+const g=(o,f)=>o.values[o.meta.names.indexOf(f)];
+const st=(o,f,v)=>{o.values[o.meta.names.indexOf(f)]=v};
+
+/* ===== dados do jogo (extraídos do OBB) ===== */
+const FIG=[[0,"Robin",1,0,0],[1,"Ciborgue",1,0,0],[2,"Estelar",1,0,0],[7,"Estrela Negra",1,0,0],[8,"B'Wana Beast",1,0,5],[9,"Gizmo",1,0,1],[10,"Mamute",1,0,1],[11,"Red X",1,0,2],[12,"Ravena",1,0,0],[13,"Mutano",1,0,0],[19,"Trigon",1,0,3],[20,"Ciborgue dos Anos 80",1,0,1],[22,"Irmão Sangue",1,0,2],[23,"Cabeça de Ciborgue",1,0,2],[24,"Abelha",1,0,1],[25,"Robin dos Anos 80",1,0,1],[26,"Zé Grudento",1,0,1],[27,"Jinx",1,0,3],[28,"Argyle Trigon",1,0,3],[29,"Mutano dos Anos 80",1,0,1],[30,"Silkie",1,0,0],[31,"Mariposa Assassina",1,0,2],[33,"Terra",1,0,3],[34,"See-More",1,0,0],[35,"Mamamamãe",1,0,1],[38,"Kid Flash",1,0,2],[39,"Ravena dos Anos 80",1,0,1],[40,"Estelar dos Anos 80",1,0,1],[41,"Silkie Versão Old School",1,0,1],[42,"Mutano Gato",1,0,2],[43,"Pernocas Poderosas",1,0,2],[44,"Estelar, A Terrível",1,0,2],[45,"Princesa Doce Silkie",1,0,2],[46,"Bat Robin",1,0,4],[47,"Ciborgue Verde",1,0,4],[48,"Mutano Marciano",1,0,4],[49,"Ravena Maravilha",1,0,4],[50,"Starflash",1,0,4],[51,"Super Silkie",1,0,4],[52,"Billy Numeroso",1,0,0],[53,"Abelha Versão Justiça",1,0,3],[54,"Ricardito",1,0,1],[55,"Aqualad",1,0,2],[56,"Aqualad Pirata",1,0,2],[57,"Irmão Sangue Robô",1,0,3],[58,"Dr. Luz",1,0,0],[59,"Red Arrow",1,0,3],[60,"George Washington",1,0,1],[61,"Papai Noel",1,0,1],[62,"Monsieur Mallah",1,0,3],[63,"Asa Noturna",1,0,3],[64,"Asa Noturna Pai",1,0,3],[65,"Nightwing Pai",1,0,3],[76,"Aquaman",1,0,4],[77,"Batgirl",1,0,4],[78,"Coringa",1,0,4],[79,"Darkseid",1,0,5],[80,"O Homem de Capuz",1,1,5],[81,"Sr. Chibi",1,1,5],[82,"Figura Sombria",0,0,0],[83,"Arlequina",1,0,4],[84,"Alfred",1,0,3],[85,"Besouro Azul",1,0,2],[86,"Artemis",1,0,3],[87,"Quadrinhos do Bizarro",1,0,4],[88,"Crocodilo Assassino",1,0,5],[89,"Arraia Negra",1,0,2],[90,"Supergirl",1,0,3],[91,"Jessica Cruz",1,0,2],[92,"Mulher-Gavião",1,0,2],[93,"Robin Radical",1,0,3],[94,"Mutano Radical",1,0,3],[96,"Más Y Menos",1,0,0],[97,"Ciborgue Radical",1,0,3],[98,"Ravena Radical",1,0,3],[99,"Estelar Radical",1,0,3],[100,"O Pinguim",1,0,2],[101,"Mulher-Gato",1,0,2],[104,"Raio Negro",1,0,2],[105,"Hera Venenosa",1,0,1],[106,"Vixen",1,0,1],[107,"Batman",1,0,5],[108,"Super-Homem",1,0,5],[109,"Mulher Maravilha",1,0,5],[110,"Silkie Radical",1,0,3],[111,"Outra Mamamamãe",1,0,2],[112,"Slade",1,0,5],[113,"Clark Kent",1,0,2],[115,"John Stewart",1,0,3],[116,"Caçador de Marte",1,0,4],[118,"Gladiador Dourado",1,0,3],[119,"Shazam!",1,0,3],[121,"Batman do Futuro",1,0,5],[122,"Bane",1,0,3],[123,"Flash",1,0,5],[124,"Os Supergêmeos",1,0,2],[125,"Monstro do Pântano",1,0,2],[126,"Bathman",1,0,5],[127,"Sinestro",1,0,3],[128,"Mulher-Leopardo",1,0,3],[129,"Charada",1,0,3],[130,"Gorilla Grodd",1,0,3],[131,"Lex Luthor",1,0,5]];
+const FN={};FIG.forEach(f=>FN[f[0]]=f);
+const LV=[[1,27,0,[]],[2,85,1,[]],[3,167,0,[26]],[4,271,1,[]],[5,394,0,[29]],[6,534,1,[]],[7,692,1,[]],[8,866,1,[]],[9,1056,1,[]],[10,1260,0,[97]],[11,1490,1,[]],[12,1730,1,[]],[13,2030,1,[]],[14,2370,1,[]],[15,2760,1,[]],[16,3210,1,[]],[17,3710,1,[]],[18,4270,1,[]],[19,4920,1,[]],[20,5720,1,[]]];
+const XP=l=>LV[l-1][1];
+const UP={hp:[1,2,3,4,5,6,30,31,32,33,57,58,59,60,61,62,63,64,65,66],atk:[7,8,9,10,11,12,52,53,54,55,67,68,69,70,71,72,73,74,75,76],spd:[13,14,15,16,17,18,48,49,50,51],luck:[19,20,21,22,23,24,44,45,46,47,77,78,79,80,81,82,83,84,85,86],dodge:[34,35,36,37,38,39,40,41,42,43,87,88,89,90,91,92,93,94,95,96]};
+const STATS=['hp','atk','spd','luck','dodge'];
+const SN={hp:'Vida',atk:'Poder',spd:'Velocidade',luck:'Sorte',dodge:'Esquiva'};
+const capStat=(s,lv,brk)=>brk?UP[s].length:Math.min(UP[s].length,Math.ceil(choices(lv)/2));
+const SV={hp:10,atk:1,spd:1,luck:3,dodge:3};
+const TIER={hp:'hitPointsTier',atk:'attackTier',spd:'speedTier',luck:'luckTier',dodge:'dodgeTier'};
+const BASE={hp:'hitPoints',atk:'attack',spd:'speed',luck:'luck',dodge:'dodge'};
+const U2S={};STATS.forEach(s=>UP[s].forEach(u=>U2S[u]=s));
+const choices=l=>LV.filter(x=>x[0]<=l&&x[2]).length;
+const ACC=[[34,"Cueca do Super-Homem"],[35,"Kryptonita"],[36,"Moeda Titã"],[37,"Moeda da Hive"],[38,"Moeda da Liga da Justiça"],[39,"Pequeno Pinguim"],[41,"Monstro do Pântano Jr."],[42,"Passarangue"],[43,"Disparador de Waffle do Ciborgue"],[46,"Tridente do Aquaman"],[47,"Krypto, o Supercão"],[48,"Bateria do Lanterna Verde"],[49,"Caixa Mãe"],[50,"Livro de Feitiços da Ravena"],[51,"Bateria do Lanterna Violeta"],[52,"Bateria do Lanterna Vermelha"],[58,"Batsinal"]];
+const MAIN=[[4,"Mania de Bonecos: A Sequência"],[90,"Ideia brilhante"],[93,"Ideia Brilhante, Parte 2"],[94,"Para Gotham!"],[98,"Visita ao Jim"],[99,"Um Gelo de Pessoa"],[100,"Bonecos Lutando e Relaxando"],[101,"Para Onde, Bu?"],[105,"Caminhada pelos Halls"],[109,"Temos o Sinal"],[110,"Mansão Maneira"],[111,"Batman Eterno na Mente"],[112,"Batman Eterno na Mente"],[113,"Batman Eterno na Mente"],[114,"Entrada Furtiva"],[115,"Só um Pulinho"],[119,"Para Metrópolis!"],[120,"Que Estranho"],[121,"Só um Pulinho"],[122,"Cadê o Super?"],[125,"Ação! Nos Cinemas"],[126,"Sem Escolher Muito"],[127,"Silêncio no Set"],[128,"Silêncio no Set"],[129,"A História Toda"],[130,"Sem Escolher Muito"]];
+const CHIPS=[[3,"Chip de Vida","Aumente sua vida em 5",-1,0],[4,"Chip do Valentão","Aumente seu poder em 1",-1,0],[5,"Dançar é a solução","Inicie a batalha com uma dança!",-1,1],[6,"Chip Mágico","O tempo de recarga das habilidades roxas fica 1.5 mais rápido",-1,1],[7,"Cortina de Fumaça","Aumenta o desvio em 3%",-1,0],[8,"Explosão de Moedas","Os adversários derrotados por este boneco dão uma explosão de moedas como bônus",-1,1],[9,"Chip de Vida 2.3","Aumente sua vida em 10",-1,1],[10,"Chip do Valentão 2.3","Aumente seu poder em 3",-1,1],[11,"Cortina de Fumaça 2.3","Aumenta o desvio em 6%",-1,1],[12,"Chip Quack Quack","Aumenta a chance de um Sortudo em 3%",-1,0],[13,"Chip Quack Quack 2.6","Aumenta a chance de um Sortudo em 6%",-1,1],[14,"Waffle dos Céus","Em caso de derrota de seu boneco, um waffle cai sobre o seu adversário",-1,1],[15,"Sorte do seu Lado","Em caso de ataque durante a recarga de uma habilidade roxa, você tem 50% de chance de não ser interrompido.",-1,1],[16,"Chip Pontudo","Sempre que seu boneco sofrer qualquer dano, o adversário também sofre um dano",-1,1],[17,"Fã de Tofu","O tofu tem 25% mais chance de aparecer se este boneco está em ação",-1,1],[18,"Chip da Fera","Comece a batalha com uma reserva de ataque com dano +5",5,1],[19,"Superparalisador","Comece a batalha paralisando o adversário",2,1],[20,"Chip da Maldição","Comece a batalha enfeitiçando automaticamente a barra de batalha do seu adversário",1,1],[21,"Chip de Fumaça","Comece a batalha com uma bomba de fumaça que aumenta sua chance de desvio",4,1],[22,"Chip Haxx0r","Comece a batalha invocando um Amigo Robô para atacar seu adversário",3,2],[23,"Festa do Beatbox!","100% de chance de invocar o Beatbox toda vez que derrotar um adversário",-1,1],[24,"Sonífero","O Sortudo entra em cena para paralisar temporariamente seu adversário",-1,0],[25,"Vida que Vem","O Sortudo entra em cena para dar vida ao seu boneco",-1,1],[26,"Desvio com Vida","Ao desviar, seu boneco também ganha vida",-1,1],[28,"Durão Demais","Aumenta sua vida em X, mas a chance de seu boneco desviar cai para 0%",-1,2],[29,"Habilidades Ninja","Dobra sua chance de desvio, mas diminui sua vida em 50%",-1,2],[30,"Ó, Vida!","As habilidades de cura funcionam 20% melhor",-1,1],[31,"Mais é melhor","As habilidades paralisadoras têm duração de mais ",-1,0],[32,"Chip Bronco","Aumenta seu poder em 50%, mas diminui sua vida em 50%",-1,2],[33,"Chip Incrível do Ciborgue","Quando este boneco dança, waffles extras são automaticamente lançados sobre o adversário! É isso aí!",-1,2],[59,"Entrada Adorável","Comece a batalha com o efeito \"Fofurice\", provocando danos automáticos no adversário quando for atacado.",0,1],[60,"Fofurice Regeneradora","Enquanto ativo, este boneco sempre regenera uma pequena quantidade de pontos de saúde vagarosamente.",-1,1],[61,"Chip Necromante","Convoque um Capanga Obscuro toda vez que derrotar um adversário!",1,2],[62,"Bateria Viva","Os acessórios carregam mais rápido enquanto este boneco estiver no jogo.",-1,1],[63,"Vingadores Robôs","Quando este boneco é derrotado, dois Camaradas Robôs chegam para atacar o adversário.",3,1],[64,"Super-resistência à Paralisação","50% de chance de resistir a quaisquer efeitos paralisantes.",2,1],[65,"Lançador Instantâneo","Todas as habilidades púrpura com tempo de carregamento agora têm de chance de se ativarem instantaneamente.",-1,1],[66,"Chip do Retorno","Quando este boneco é derrotado, o acessório da equipe recebe carga completa automaticamente.",-1,2],[67,"Desvio Poderoso","Ao desviar de uma investida, você recebe automaticamente potência extra para o próximo ataque!",4,1],[68,"Mode Chip da Fera","X de chance de ganhar potência extra toda vez que este boneco receber dano.",5,1]];
+const CHN={};CHIPS.forEach(c=>CHN[c[0]]=c);
+const CL={"0":4,"1":3,"2":2,"7":2,"8":5,"9":3,"10":5,"11":4,"12":1,"13":5,"19":1,"20":3,"22":3,"23":3,"24":2,"25":4,"26":0,"27":1,"28":1,"29":5,"30":0,"31":5,"33":2,"34":3,"35":1,"38":2,"39":1,"40":2,"41":0,"42":0,"43":4,"44":1,"45":0,"46":4,"47":2,"48":2,"49":2,"50":2,"51":2,"52":2,"53":2,"54":4,"55":5,"56":5,"57":3,"58":3,"59":4,"60":4,"61":0,"62":5,"63":4,"64":4,"65":0,"76":5,"77":4,"78":6,"79":1,"80":1,"81":0,"82":6,"83":0,"84":4,"85":3,"86":4,"87":2,"88":5,"89":3,"90":2,"91":2,"92":2,"93":4,"94":5,"96":0,"97":3,"98":1,"99":2,"100":5,"101":4,"104":2,"105":1,"106":5,"107":4,"108":2,"109":2,"110":3,"111":1,"112":4,"113":0,"115":2,"116":2,"118":3,"119":2,"121":3,"122":4,"123":2,"124":0,"125":1,"126":0,"127":1,"128":5,"129":3,"130":5,"131":3};
+const CLN=['Fofura','Dark Arts','Super','Tech','Artes Marciais','Fera','Sem classe'];
+const MISS=[[4,"Mania de Bonecos: A Sequência",0,"Encontre outra loja de brinquedos!"],[90,"Ideia brilhante",0,"Encontre uma lâmpada para o bat-sinal"],[91,"Pedido Perfeito",1,"Compre um boneco da Terra"],[92,"Bonecos para Fox",1,"Compre 3 bonecos Tech"],[93,"Ideia Brilhante, Parte 2",0,"Entregue a lâmpada ao Gordon"],[94,"Para Gotham!",0,"Viaje para Gotham"],[95,"Jovens Titãs de Volta",1,"Compre todos os cinco Titãs"],[96,"Geminianos",1,"Encontre o Supergêmeo que presta pra algo"],[97,"Intimação",1,"Visite o escritório de advocacia de Jump City"],[98,"Visita ao Jim",0,"Visite o departamento de polícia de Gotham City"],[99,"Um Gelo de Pessoa",0,"Vá para o Iceberg Lounge"],[100,"Bonecos Lutando e Relaxando",0,"Vença o torneio do Pinguim"],[101,"Para Onde, Bu?",0,"Viaje para Gotham ou Metrópolis"],[102,"Admirador Grudento",1,"Encontre o \"peguete\" da Joan Pegajosa"],[103,"Níver do Jovem Cérebro",1,"Vá à festa de aniversário do Cérebro"],[104,"Níver do Jovem Cérebro, Parte 2",1,"Se aconselhe com Gizmo"],[105,"Caminhada pelos Halls",0,"Visite a Sala de Justiça"],[106,"Nova Obsessão",1,"Compre Más Y Menos"],[107,"Acessorizando!",1,"Use um acessório 3 vezes em batalha"],[108,"Um Novo Tom",1,"Vá à loja de tintas Arco-íris"],[109,"Temos o Sinal",0,"Ligue o bat-sinal"],[110,"Mansão Maneira",0,"Visite a mansão dos Wayne"],[111,"Batman Eterno na Mente",0,"Encontre o Batman"],[112,"Batman Eterno na Mente",0,"Encontre o Batman"],[113,"Batman Eterno na Mente",0,"Encontre o Batman"],[114,"Entrada Furtiva",0,"Se infiltre na Sala de Justiça"],[115,"Só um Pulinho",0,"Colete 6 ovos de Páscoa"],[116,"Entrega Dental",1,"Colete 10 dentes"],[117,"Biscoitinhos para Ace",1,"Alimente o Ace. Ele é um bom garoto."],[118,"Limpa em Jump City",1,"Derrote 2 vilões em batalha em Jump City"],[119,"Para Metrópolis!",0,"Viaje para Metrópolis"],[120,"Que Estranho",0,"Deixe o Coelho da Páscoa feliz"],[121,"Só um Pulinho",0,"Vá atrás do Coelhinho da Páscoa Assustador"],[122,"Cadê o Super?",0,"Encontre o Super-Homem"],[123,"Mania de Grandeza",1,"Derrote Zatanna com 3 bonecos de Artes das Trevas"],[124,"Cheiro Esquisito",1,"Fale do atum com Lucius Fox"],[125,"Ação! Nos Cinemas",0,"Vá aos estúdios de cinema de Jump City"],[126,"Sem Escolher Muito",0,"Compre 10 bonecos quaisquer"],[127,"Silêncio no Set",0,"Entre no set de gravações fechado"],[128,"Silêncio no Set",0,"Entre no set de gravações fechado"],[129,"A História Toda",0,"Saiba a verdade!"],[130,"Sem Escolher Muito",0,"Vá atrás do Porteiro"],[132,"Macaco Faminto",1,"Dê falafel a Beppo"],[133,"Ka-Chow!",1,"Encontre 10 fotos do Raio Negro"],[134,"Nada de B'wana",1,"Dê de comer a Silkie na Torre"],[135,"Amor de Louco",1,"Derrote um capanga do Coringa com Harley e Coringa na sua equipe"],[136,"Seja Camarada",1,"Compre o Aqualad"],[137,"Seja Camarada, Parte 2",1,"Volte ao Outhouse"],[140,"Níver do Jovem Cérebro, Parte Parte 4",1,"Buy Vixen"],[141,"Níver do Jovem Cérebro, Parte 5",1,"Dê o presente de aniversário ao Cérebro"],[142,"Febre de Fama",1,"Pegue um autógrafo de uma celebridade"],[143,"Febre de Fama, Parte 2",1,"Dê o autógrafo a Shazam"],[144,"Estourar por Diversão",1,"Estoure 6 balões"],[145,"O Ex-campeão",1,"Enfrente Robin com um boneco totalmente tunado"],[146,"Guerra da Fofura",1,"Derrote Estelar com 3 bonecos do Silkie"],[147,"Mutano que Manda!",1,"Derrote Mutano com três bonecos quaisquer do Mutano"],[148,"Fãs Mirins",1,"Derrote Bibbo Bibbowski"],[149,"Superwikis",1,"Visualize 10 bonecos diferentes na Wiki de bonecos"],[150,"Os Kriptonianos",1,"Invoque Krypto em uma batalha com Lois"],[151,"Ainda Firmes",1,"Compre o Asa Noturna pai"],[152,"Tony Tofu, o Retorno",1,"Use 10 tofus"],[153,"A Coruja Vê Tudo",1,"Derrote 3 Garras em batalha"],[154,"Amiguinhos do Bane",1,"Resolva o drama com os amigos do Bane"],[155,"Trégua entre Amigos",1,"Suborne a Jinx"],[156,"Briga de Insetos",1,"Derrote a Mariposa Assassina"],[157,"Ladrão de Geladeira",1,"Troque o pudim do Crocodilo"],[158,"Ladrão de Geladeira",1,"Troque o pudim do Crocodilo"],[159,"Amiguinhos do Bane, Parte 2",1,"Vença o torneio dos melhores amigos do Bane"],[160,"De Volta ao Passado",1,"Sucateie 5 bonecos na Torre"],[161,"Geminianos, Parte 2",1,"Entregue o autógrafo a Zan"],[162,"Introdução à Fofura",1,"Derrote o Tornado Vermelho com 3 bonecos fofinhos"],[163,"Robô Solo",1,"Derrote o Ciborgue com apenas um boneco"],[164,"Prove o seu valor",1,"Complete as missões do Caçador de Marte"],[165,"Alguém Contratando?",1,"Visite a LexCorp"],[166,"Época das Discotecas",1,"Vença 3 batalhas só com bonecos dos anos 80"],[167,"Por que Disse esse Nome?!",1,"Derrote 3 Marthas"],[168,"Batalha dos Super",1,"Vença 5 batalhas com todos os superbonecos"],[169,"Maravilha de Mulher",1,"Derrote a Mulher Maravilha"],[170,"Macaco Faminto",1,"Entregue o falafel de Beppo"],[171,"\"Entrega Especial\"",1,"Pegue o pacote do Jimmy Suadão"],[172,"\"Entrega Especial\", Parte 2",1,"Entregue o pacote a Falcone"],[173,"Vida Longa ao Rei",1,"Encontre um cachorro-quente delicioso"],[174,"Cheiro Esquisito, Parte 2",1,"Investigue a produção de atum"],[175,"Encontro de Papais Noeis",1,"Compre 5 bonecos do Papai Noel"],[176,"Encontro de Noeis de 2o. Grau",1,"Jogue os bonecos do Papai Noel no lixo"],[177,"Grunhido Sonífero",1,"Desative a torre do relógio"],[178,"Departamento promocional dos MiniTitãs",1,"Regressar à caixa de correio"],[179,"Negócio meio Sério",1,"Compre qualquer boneco do Silkie"],[180,"Tentativa e Ar",1,"Encontre 3 bolas de praia"],[181,"Encontros e Desencontros",1,"Encontre um tradutor para o e-mail do Cão"],[183,"Eis uma charadinha para você",1,"Vá à loja de Ovos do Charada"],[184,"Bonecos para Fox, Parte 2",1,"Compre 5 chips de mod"],[185,"Bonecos para Fox, Parte 3",1,"Colete 15 baterias em batalha"],[186,"Tony Tofu, o Retorno, Parte 2",1,"Use 30 tofus"],[187,"Vida Longa ao Rei",1,"Retornar para REI DOS CONDIMENTOS"],[188,"Tentativa e Ar",1,"Obter chiclete de uma menina"],[189,"Tentativa e Ar",1,"Ir para Ace Chemicals"],[190,"Departamento promocional dos MiniTitãs",1,"Regressar à caixa de correio"],[191,"Departamento promocional dos MiniTitãs",1,"Regressar à caixa de correio"],[192,"Flores ao Morto",1,"Enfeite o túmulo do Desafiador"],[193,"Dark V. Super",1,"Derrote Ravena com apenas superbonecos"],[194,"Tentativa e Ar",1,"Encontre o VENDEDOR DE BALÕES"],[195,"Tentativa e Ar",1,"Encontre o VENDEDOR DE BALÕES"],[196,"Ciclo do Tempo",1,"Enterre o cristal misterioso no parque"],[197,"Ciclo do Tempo, Parte 2",1,"Pegue o cristal de volta no parque"],[198,"Ciclo do Tempo",1,"Enterre a gosma no parque"],[199,"Ciclo do Tempo, Parte 2",1,"Pegue a gosma de volta no parque"],[200,"Ciclo do Tempo",1,"Pergunte às pessoas na praia sobre o colar de pérolas"],[201,"Ciclo do Tempo",1,"Colete 6 latas de refrigerante"],[202,"Ciclo do Tempo",1,"Dê o Laço da Verdade a uma garotinha"],[203,"Ciclo do Tempo, Parte 2",1,"Pegue de volta o Laço da Verdade de uma garotinha"],[204,"Cheiro Esquisito, Parte 3",1,"Confronte o Pinguim"],[205,"Cheiro Esquisito, Parte Parte 4",1,"Retorne ao Senhor White"],[206,"Prova Marciana Arbitrária",1,"Vá ver o Caçador de Marte"],[207,"Bonecos para Fox",1,"Encontre o Lucius Fox"],[208,"Bonecos para Fox, Parte 2",1,"Encontre o Lucius Fox"],[209,"Bonecos para Fox, Parte 3",1,"Encontre o Lucius Fox"],[212,"Parece que a coisa é séria",1,"Envie 500 moedas a Scamiand'r pelo correio"],[213,"Parece que a coisa é séria — Parte 2",1,"Envie 1.000 moedas a Scamiand'r pelo correio"],[214,"Parece que a coisa é séria — Parte 3",1,"Retorne ao correio para pegar o presente do Scamiand'r"],[215,"Não Paro, Não Paro!",1,"Conclua 3 missões diárias"],[216,"Não Paro, Não Paro! Parte 2",1,"Conclua 9 missões diárias"],[217,"A Coruja Vê Tudo, Parte 2",1,"Derrote mais 5 Garras em batalha"],[218,"Para Destruir",1,"Vença seis batalhas no QG da Legião do Mal"],[219,"Os MiniTitãs: A Série",1,"Vença o Torneio do Patrocínio Superdifícil"],[220,"Pilotos da Destruição",1,"Encontre três Legiões de Representantes da Destruição"],[221,"A Liga é Tudo, A Legião é Nada",1,"Vandalize oito legiões de destruição pôsteres"],[222,"Líder do Bando",1,"Vença Gorilla Grodd com três bonecos selvagens"],[223,"Desafio Colorido Parte 1",1,"Vença Rainbow Raider com três bonecos repintados"],[224,"Desafio Colorido Parte 2",1,"Vença Rainbow Raider com três bonecos de artes marciais repintados"],[225,"Desafio Colorido Parte 3",1,"Vença Rainbow Raider com três bonecos tecnológicos repintados"],[226,"Eis uma Charadinha para Você Parte 1",1,"Meu cabelo é amarelo, não sou um avião. Um de mim vai parar na sua mão"],[227,"Eis uma Charadinha para Você Parte 2",1,"Perto ou longe, que diferença tem, faço o trabalho na velocidade de um trem!"],[228,"Eis uma Charadinha para Você Parte 3",1,"Todo natural é o meu modo de vestir. Um de mim você precisa adquirir"],[229,"Eis uma Charadinha para Você Parte 4",1,"Eu vivia uma vida muito bacana, mas agora eu não saio da cama"],[230,"Eis uma Charadinha para Você Parte 5",1,"Um monumento para o melhor camarada, nunca vou perder um concurso de encarada."],[231,"Boas notícias, pessoal!",1,"Encontre o Sr. Chibi no estúdio de cinema de Jump City"],[232,"Bilhete do Nigma",1,"Visite o Charada em Jump City"],[233,"A Justiça Chama",1,"Visite o Salão da Justiça"]];
+const NW=[["60s","70s","80s","90s","A","Ace","Action","Admiral","Agent","Alfred","Ambush","Angry","Apokolips","Aqua","Arthur","B'wana","Baby","Bad","Barry","Bat","Batman","BBRae","Beast","BeastBoy","Behold","Best","Beware","BewareThe","Big","Billy","Bingo","Bizarro","Blue","Booster","Boss","Boy","Broke","Brother","Bruce","Burger","Burrito","Caped","Captain","Cat","CGI","Chef","Chief","Clark","Classic","Clay","Cold","Commander","Commissioner","Cyborg","Dad","Daddy","Damian","Dance","Dark","Dastardly","DaughterOf","DawnOf","Dead","Death","DefenderOf","Detective","Diana","Doctor","Dog","Doom","Dr","Epic","Evil","Fallen","Fantastic","Fearsome","Fig","Figs","Figure","Fire","FormOf","Free","FriendOf","Gal","Garfield","General","Giant","Gold","Golden","GoldenAge","Gorilla","Gotham","Grandma","Grandpa","Gray","Green","Grey","Grumpy","Guacamole","Guy","Hal","Happy","Harley","Hawk","Hello","Hero","Heroic","Hey","HiI'm","HIVE","Hola","Hooded","Hot","Hotdog","I'm","Ice","ILike","ILove","Incredible","Indominable","Internet","Invisible","It's","It'sA","Jack","Jade","James","Jessica","Jimmy","Jinx","John","Joker","Jump","Junior","Just","Kara","Kid","Killer","King","KingOf","Kitten","KneelBefore","Krypto","Lady","Lagoon","Lantern","Lasso","LeagueOf","Legendary","LegionOf","Lex","Lieutenant","Lil","Little","LOL","Lord","Lovely","Lucius","Luthor","Mad","Magic","Mama","ManOf","Martha","Martian","Marvelous","Master","MasterOf","Meatball","Mecha","Mediocre","Mega","Meta","Mighty","Mild","Miss","Missy","Mister","Mother","Mr","Mrs","Ms","Much","Multiverse","Mustache","Mysterious","Mystery","Nega","Neutral","New","Night","Ninja","No","Officer","Old","OldSchool","Oliver","Only","Orange","Original","Oswald","Pain","Party","Pink","Pizza","Poison","Power","Pretty","Purple","Queen","QueenOf","Rachel","Radical","Rainbow","Raven","Real","Really","Red","Reverse","Richard","Robin","Robo","Robot","Rose","Sad","Salty","Sassy","Saucy","Save","Secret","Serious","Shadow","Shiny","Silkie","Silver","SilverAge","Slade","Sly","Smash","SonOf","Spicy","Spooky","Stalwart","Star","Starfire","Static","Stealthy","Sticky","Super","Superman","Swamp","Talon","Team","Teeny","Terra","The","TheLast","TheOriginal","Thing","Thoughtful","Thunder","Tofu","Toy","Two","Uber","Undercover","Vic","Victor","Villain","Villainous","Violent","Violet","Wacky","Waffles","Wally","War","Water","Wicked","Wild","WomanOf","Wonder","WonderWoman","Yes","Young","Zesty"],["4Ever","4Life","4Real","Adam","Agent","Alfred","Allen","Amigo","Apple","Army","Arrow","Atlanna","Atlantis","Baby","Baddie","Banana","Bane","Barry","Bat","Batman","Bats","Batson","Battler","Batusi","Beast","BeastBoy","Bees","Beetle","Beppo","Billy","Bird","Birds","Bizarro","Blood","Boat","Bongo","Boomerang","Bot","Boy","Bro","Bruce","Bubba","Buddy","Bug","Burger","Burrito","Butler","Cage","Canary","Captain","Carlos","Cassi","Cat","Cats","Cave","Cheese","Cheez","Chibi","Chimp","CinematicUniverse","City","Clark","Claw","Cobblepot","Cold","Comics","Constantine","Corps","Cow","Crab","Croc","Crusader","Cruz","Curry","Cyborg","Dad","Daddy","Dandy","Death","Deli","Destiny","Diana","Dog","Doom","Duck","Dude","Face","Falafel","Fan","Fanatic","Fate","Fellow","Fidgets","Fight","Fire","Fish","Five","Flash","Forever","Fox","Freeze","Friend","Frost","G'nort","Gal","Gamer","Gardner","Girl","Gold","Good","Gordon","Gotham","Grayson","Great","Grodd","Grundy","Guacamole","Guy","Hands","Harley","Hatter","Hawk","Haxx","Henchman","Hero","Hex","Hood","Hotdog","Hound","Ice","InSpace","Internet","Intervention","Ivy","Jack","Jane","Jet","Joe","Joker","Jones","Jordan","Jr","Justice","Kal-El","Kent","Kid","King","Kitten","Knight","Krypton","Lad","Lamp","Land","Lantern","League","Legasus","Lex","Lightning","Lives","Logan","LOL","Lord","Love","Lucius","Luthor","Magic","Mama","Man","Manhunter","Manta","Martha","Martian","Master","Me","Miracle","Mite","Mom","Monster","Moth","Multiverse","Mustache","Mystery","Napier","Night","Nightwing","Octopus","OfTruth","Olsen","Oracle","Party","Patrol","Pegasus","Penguin","Pennyworth","Person","Pineapple","Prince","Queen","Question","Quinn","Raider","Raven","Returns","Riddler","Robin","Robot","Rocks","Roth","Rules","Salt","Sandwich","Sapphire","Scarecrow","Seagull","Shadows","Shark","Shazam","Shenanigans","Shine","Shock","Shook","Shot","Sidekick","Silkie","Sinestro","Situation","Slade","Smash","Snake","Soldier","Soup","Speedster","Squad","Star","Starfire","Steel","Stewart","Stone","Stroke","Superman","Supes","tastic","Team","Teeny","Terra","Terrific","TheMovie","Themyscira","Thighs","Thing","Thug","Time","Titan","Titans","Tofu","Tony","Tornado","Tuna","Turtle","Turtles","Twins","Unicorn","Universe","Villain","Waffles","Warrior","Water","Wayne","Whale","Wilson","Woman","Wonder","WonderWoman","World","Wow","X","Zatanna","Zod","Zor-El"],["0","1","2","3","4","5","6","7","8","9","00","01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48","49","50","51","52","53","54","55","56","57","58","59","60","61","62","63","64","65","66","67","68","69","70","71","72","73","74","75","76","77","78","79","80","81","82","83","84","85","86","87","88","89","90","91","92","93","94","95","96","97","98","99","100","101","200","300","400","500","600","700","777","800","900","999","1000","2000","3000","5000","9000","9001","!","!!","?!","?",".","..."]];
+const TC={ROBIN:[196,197],BEASTBOY:[198,199],RAVEN:[200],CYBORG:[201],STARFIRE:[202,203]};
+const SKN={ROBIN:'Robin',CYBORG:'Cyborg',STARFIRE:'Estelar',RAVEN:'Ravena',BEASTBOY:'Mutano'};
+const FB={"0":[20,0,0,9,9],"27":[15,0,0,9,18],"26":[16,0,5,3,6],"22":[20,0,0,6,4],"45":[26,0,0,15,0],"82":[10,5,0,10,10],"24":[17,0,0,8,2],"42":[15,0,0,12,12],"8":[25,0,0,0,4],"9":[18,0,0,8,3],"39":[20,0,0,9,9],"58":[20,0,0,5,15],"55":[18,0,0,3,6],"38":[21,0,0,3,15],"25":[23,0,0,2,15],"41":[24,0,0,3,14],"30":[18,0,5,0,18],"65":[25,0,0,6,9],"10":[20,0,0,0,3],"53":[23,0,0,5,10],"13":[16,0,0,8,12],"48":[23,0,0,5,9],"56":[22,0,0,6,8],"52":[13,0,0,6,6],"34":[20,0,0,7,2],"79":[24,0,0,6,6],"11":[18,0,0,6,12],"81":[26,0,0,12,12],"64":[20,0,0,0,12],"35":[18,0,0,2,2],"40":[18,0,0,15,0],"49":[16,0,0,9,9],"29":[20,0,0,15,12],"57":[18,0,0,3,9],"19":[18,0,0,9,0],"61":[20,0,0,5,5],"76":[15,0,0,7,0],"12":[18,0,0,4,5],"54":[16,0,0,9,12],"33":[20,0,0,3,0],"2":[15,0,0,6,6],"78":[20,0,0,16,0],"60":[15,0,0,5,15],"44":[15,0,0,9,3],"77":[16,0,0,5,10],"50":[15,0,0,3,15],"62":[15,0,0,4,0],"63":[18,0,0,3,3],"47":[20,0,0,3,9],"51":[16,0,0,9,3],"43":[20,0,0,12,12],"59":[18,0,0,6,4],"80":[20,0,0,3,3],"7":[18,0,0,16,16],"23":[20,0,0,4,10],"1":[25,0,0,3,0],"20":[15,0,0,10,10],"28":[15,0,0,15,15],"46":[18,0,0,15,5],"31":[28,0,0,10,0],"86":[20,0,0,3,11],"85":[18,0,0,10,10],"84":[20,0,0,5,9],"89":[18,0,0,9,0],"83":[20,0,0,12,10],"87":[25,0,0,6,5],"88":[26,0,0,3,0],"131":[20,1,0,9,2],"107":[25,0,0,3,6],"128":[20,0,0,8,10],"124":[20,0,0,12,9],"125":[22,0,0,8,3],"118":[20,0,0,5,3],"97":[26,0,0,3,3],"109":[22,0,0,5,2],"115":[22,0,0,8,0],"101":[20,0,0,3,10],"126":[24,0,0,4,12],"121":[16,0,0,6,2],"105":[20,0,0,6,6],"112":[20,0,0,0,10],"116":[24,0,0,5,5],"99":[20,0,0,3,3],"113":[24,0,0,10,7],"106":[20,0,0,3,6],"96":[16,0,0,3,15],"92":[20,0,0,3,3],"93":[20,0,0,3,3],"108":[26,0,0,0,2],"111":[20,0,0,5,3],"123":[20,0,0,3,15],"130":[23,0,0,9,3],"127":[20,0,0,7,3],"100":[20,0,0,3,6],"119":[20,0,0,6,2],"122":[26,0,0,0,0],"91":[16,0,0,3,3],"90":[20,0,0,5,5],"104":[20,0,0,6,3],"98":[20,0,0,3,3],"110":[21,0,0,6,6],"129":[25,0,0,12,9],"94":[20,0,0,3,3]};
+const TOURPT={"THE MEGA TEENY TOURNAMENT CHAMPIONSHIP":"MEGA MINI CAMPEONATO","Booster Gold's Real Hollywood Assistant Tryouts":"Testes de Assistente de Hollywood do Gladiador Dourado","Brain's Birthday Tournament":"Festa de Aniversário Surpresa do Cérebro","Jump City Lil Puppy Playtime Tournament":"Torneio Divertido dos Peludinhos de Jump City","Slade's Unexpected and Climactic Final Tournament of Doom":"Torneio Inesperado e Culminante do Exterminador","UpTown Tournament":"Torneio de Altíssimo Nível da Área Nobre","The Atlantean Fishtastic Tourney of the Sea":"Torneio Marinho Águas do Atlântico","Jump City Back Alley Invitational":"Torneio de Rua para Convidados de Jump City","The J.C.C. Jailbird Tourney":"Torneio da Galerinha do Bem do Centro de Disciplina para Jovens","The Cobblepot Winter Classic":"Clássico de Inverno do Iceberg Lounge","Bane's Pretty Cool Tournament":"Torneio Anual de Melhores Amigos do Bane","Alfred Tournament":"Regime de Treinamento de Alfred para o Mestre Wayne","For The Birds Tournament":"Torneio Arbóreo da Mulher-Gavião para os Pássaros","Martian Manhunter's Also Pretty Cool Tournament":"Provas de Mérito do Caçador de Marte... No Espaço"};
+const IMG=(k,u)=>`img/${k}_${u}.webp`;
+const TOUR=["THE MEGA TEENY TOURNAMENT CHAMPIONSHIP","Booster Gold's Real Hollywood Assistant Tryouts","Brain's Birthday Tournament","Jump City Lil Puppy Playtime Tournament","Mr. Chibi's Super Tough Tournament of Sponsorship","Slade's Unexpected and Climactic Final Tournament of Doom","UpTown Tournament","The Atlantean Fishtastic Tourney of the Sea","Jump City Back Alley Invitational","The J.C.C. Jailbird Tourney","The Cobblepot Winter Classic","Bane's Pretty Cool Tournament","Alfred Tournament","For The Birds Tournament","Martian Manhunter's Also Pretty Cool Tournament"];
+
+/* ===== save do TT2 ===== */
+const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const b64e=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+class Save{
+ constructor(u){this.G=new Doc(u);
+  this.kv=this.G.byClass('SerializedStringData').find(o=>this.G.d(g(o,'key')).txt==='PlayerData');
+  if(!this.kv)throw new Error('Esse arquivo não parece um save do Mini Titãs 2.');
+  this.P=new Doc(b64d(this.G.d(g(this.kv,'value')).txt));
+  this.pd=this.P.byClass('PlayerData')[0];
+  this.next=Math.max(...Object.keys(this.P.objs).map(Number))+1}
+ nid(){return this.next++}
+ top(o){this.P.top.splice(this.P.top.length-1,0,o)}
+ lst(L){L=this.P.d(L);const a=this.P.d(g(L,'_items')),n=g(L,'_size');
+  if(a.k==='arrp')return a.items.slice(0,n);
+  const out=[];for(const x of a.items){if(x.k==='nullm')for(let j=0;j<x.n;j++)out.push(null);else out.push(x)}return out.slice(0,n)}
+ il(o,f){return this.lst(g(o,f))}
+ refs(oid){let n=0;const w=v=>{if(v&&v.k==='ref'&&v.ref===oid)n++};
+  for(const o of Object.values(this.P.objs)){if(isCls(o))o.values.forEach(w);else if(o.items&&o.k!=='arrp')o.items.forEach(w)}return n}
+ setIl(o,f,vals){const L=this.P.d(g(o,f)),cap=vals.length?Math.max(4,2**Math.ceil(Math.log2(vals.length))):0;
+  const items=[...vals,...Array(cap-vals.length).fill(0)],cur=this.P.d(g(L,'_items'));
+  if(cur.k==='arrp'&&this.refs(cur.oid)===1)cur.items=items;
+  else{const a={k:'arrp',oid:this.nid(),pt:8,items};this.P.objs[a.oid]=a;this.top(a);st(L,'_items',{k:'ref',ref:a.oid})}
+  st(L,'_size',vals.length);st(L,'_version',g(L,'_version')+1)}
+ chars(){return this.lst(g(this.pd,'characters')).map(x=>this.P.d(x))}
+ clsList(f){const L=this.P.d(g(this.pd,f)),a=this.P.d(g(L,'_items'));return{L,a,refs:a.items.filter(x=>x.k!=='nullm').slice(0,g(L,'_size'))}}
+ setClsList(f,refs){const{L,a}=this.clsList(f),cap=refs.length?Math.max(4,2**Math.ceil(Math.log2(refs.length))):0,items=[...refs],pad=cap-refs.length;
+  if(pad)items.push({k:'nullm',n:pad,big:pad>255});a.items=items;a.lens=[cap];st(L,'_size',refs.length);st(L,'_version',g(L,'_version')+1)}
+ newObj(cn,values,names,bts,add){const ex=this.P.byClass(cn);let o;
+  if(ex.length){const d=ex.find(x=>x.rt!==1)||ex[0],mid=d.rt!==1?d.oid:d.mid;o={T:'C',oid:this.nid(),mid,meta:this.P.meta[mid],values,rt:1}}
+  else{const lib=this.P.top.find(l=>l.k==='lib'&&l.name.startsWith('Assembly-CSharp')).lid,meta={name:cn,names,bts,add,lib};
+   o={T:'C',oid:this.nid(),mid:null,meta,values,rt:5};this.P.meta[o.oid]=meta}
+  this.P.objs[o.oid]=o;this.top(o);return o}
+ newStr(t){const r={k:'str',oid:this.nid(),txt:t};this.P.objs[r.oid]=r;return r}
+ newIntList(){const t=this.P.d(g(this.chars()[0],'abilityUIDs'));let e=this.P.d(g(t,'_items'));
+  if(e.k!=='arrp'||e.items.length){e={k:'arrp',oid:this.nid(),pt:8,items:[]};this.P.objs[e.oid]=e;this.top(e)}
+  const L={T:'C',oid:this.nid(),mid:t.rt===1?t.mid:t.oid,meta:t.meta,values:[{k:'ref',ref:e.oid},0,0],rt:1};
+  this.P.objs[L.oid]=L;this.top(L);return L}
+ addFig(cu){const t=this.chars()[0],mid=t.rt===1?t.mid:t.oid,uid=g(this.pd,'nextPlayerCharacterUID');st(this.pd,'nextPlayerCharacterUID',uid+1);
+  const D={uid,level:1,xp:XP(1),shinyPoints:0,shinyRank:0,repaintColorID:0,hitPoints:-1,attack:-1,speed:-1,luck:-1,dodge:-1,isViewed:false,isFavorite:false,characterUID:cu,lastRewardLevel:1,hitPointsTier:0,attackTier:0,speedTier:0,luckTier:0,dodgeTier:0,modChipUnlocked:false,modChipUID:-1};
+  const c={T:'C',oid:this.nid(),mid,meta:t.meta,values:t.meta.names.map((n,j)=>n in D?D[n]:t.values[j]),rt:1};
+  this.P.objs[c.oid]=c;this.top(c);
+  for(const f of['abilityUIDs','selectedRewards','earnedRewards','repaintColorsUnlocked'])st(c,f,{k:'ref',ref:this.newIntList().oid});
+  const L=this.P.d(g(this.pd,'characters')),a=this.P.d(g(L,'_items')),refs=a.items.filter(x=>x.k!=='nullm').slice(0,g(L,'_size'));
+  refs.push({k:'ref',ref:c.oid});const cap=Math.max(4,2**Math.ceil(Math.log2(refs.length))),pad=cap-refs.length;
+  a.items=pad?[...refs,{k:'nullm',n:pad,big:pad>255}]:refs;a.lens=[cap];st(L,'_size',refs.length);st(L,'_version',g(L,'_version')+1);
+  const acq=this.il(this.pd,'charactersAcquired');if(!acq.includes(cu))this.setIl(this.pd,'charactersAcquired',[...acq,cu]);return c}
+ 
+ /* refaz nível + melhorias. Regra do jogo: a mesma melhoria nunca sai duas vezes seguidas (no máx. metade das escolhas). */
+ applyFig(c,level,tiers,brk){const left={...tiers},sel=[],used={hp:0,atk:0,spd:0,luck:0,dodge:0};let last=null;
+  for(const[lv,,ch,forced]of LV){if(lv>level)break;if(lv===1)continue;sel.push(...forced);
+   if(ch){let best=null;for(const s of STATS)if(left[s]>0&&s!==last&&used[s]<UP[s].length&&(!best||left[s]>left[best]))best=s;
+    if(!best&&brk&&last&&left[last]>0&&used[last]<UP[last].length)best=last;
+    if(best){left[best]--;sel.push(UP[best][used[best]++]);last=best}}}
+  if(brk)for(const s of STATS)while(left[s]>0&&used[s]<UP[s].length){left[s]--;sel.push(UP[s][used[s]++])}
+  for(const s of STATS)st(c,TIER[s],used[s]);
+  this.setIl(c,'selectedRewards',sel);
+  const old=g(c,'level');st(c,'level',level);if(level>=10)st(c,'modChipUnlocked',true);st(c,'lastRewardLevel',level);
+  st(c,'xp',level>old?Math.max(g(c,'xp'),XP(level)):level<old?XP(level):g(c,'xp'))}
+ setMissions(uids){const main=new Set(MAIN.map(m=>m[0])),{refs}=this.clsList('completedMissions'),day=g(this.pd,'currentDay');
+  const keep=refs.filter(r=>!main.has(g(this.P.d(r),'uid'))||uids.includes(g(this.P.d(r),'uid'))),have=new Set(keep.map(r=>g(this.P.d(r),'uid')));
+  for(const u of uids)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0]).oid});
+  this.setClsList('completedMissions',keep);
+  const act=this.clsList('activeMissions').refs;this.setClsList('activeMissions',act.filter(r=>!uids.includes(g(this.P.d(r),'uid'))))}
+ doneMissions(){return this.clsList('completedMissions').refs.map(r=>g(this.P.d(r),'uid'))}
+ tours(){return this.clsList('completedTournaments').refs.map(r=>this.P.d(g(this.P.d(r),'tournamentName')).txt)}
+ setTours(names){const{refs}=this.clsList('completedTournaments'),day=g(this.pd,'currentDay');
+  const keep=refs.filter(r=>names.includes(this.P.d(g(this.P.d(r),'tournamentName')).txt)),have=new Set(keep.map(r=>this.P.d(g(this.P.d(r),'tournamentName')).txt));
+  for(const t of names)if(!have.has(t))keep.push({k:'ref',ref:this.newObj('TournamentCompletedData',[this.newStr(t),day],['tournamentName','dayCompleted'],[1,0],[null,8]).oid});
+  this.setClsList('completedTournaments',keep)}
+ setShiny(c,r){st(c,'shinyRank',r);st(c,'shinyPoints',Math.max(g(c,'shinyPoints'),r*100))}
+ setChip(c,u){if(u>=0)st(c,'modChipUnlocked',true);st(c,'modChipUID',u)}
+ inv(){const o={};for(const r of this.clsList('inventory').refs){const x=this.P.d(r);o[g(x,'itemID')]=g(x,'count')}return o}
+ setItem(it,n){const{refs}=this.clsList('inventory');const i=refs.findIndex(r=>g(this.P.d(r),'itemID')===it);
+  if(i>=0){if(n>0)st(this.P.d(refs[i]),'count',n);else refs.splice(i,1)}
+  else if(n>0)refs.push({k:'ref',ref:this.newObj('InventoryItemData',[it,n],['itemID','count'],[0,0],[8,8]).oid});
+  this.setClsList('inventory',refs)}
+ setDone(uids){const want=new Set(uids),{refs}=this.clsList('completedMissions'),day=g(this.pd,'currentDay');
+  const keep=refs.filter(r=>want.has(g(this.P.d(r),'uid'))),have=new Set(keep.map(r=>g(this.P.d(r),'uid')));
+  for(const u of want)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0]).oid});
+  this.setClsList('completedMissions',keep);
+  this.setClsList('activeMissions',this.clsList('activeMissions').refs.filter(r=>!want.has(g(this.P.d(r),'uid'))))}
+ activeMissions(){return this.clsList('activeMissions').refs.map(r=>g(this.P.d(r),'uid'))}
+ kvStr(key){const o=this.G.byClass('SerializedStringData').find(o=>this.G.d(g(o,'key')).txt===key);return o?this.G.d(g(o,'value')):null}
+ bytes(){const body=this.P.body(),size=2**Math.ceil(Math.log2(body.length)),inner=new Uint8Array(size);inner.set(body);
+  this.G.d(g(this.kv,'value')).txt=b64e(inner);return this.G.dump()}
+}
+</script>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+let S=null,fname='TT2_Preset_editado',tab='pFig',flt='tenho',brk=false;
+const TABS=[['pFig','Bonecos'],['pChip','Chips'],['pHis','Missões'],['pJog','Jogador'],['pAce','Acessórios'],['pOn','Online']];
+const say=t=>{const m=$('msg');m.textContent=t;m.classList.remove('hide');clearTimeout(say.t);say.t=setTimeout(()=>m.classList.add('hide'),3200)};
+const tiersOf=c=>Object.fromEntries(STATS.map(s=>[s,g(c,TIER[s])]));
+
+function load(u,name){
+ try{S=new Save(u)}catch(e){say(e.message||'Não consegui ler esse arquivo.');return}
+ if(name)fname=name.replace(/\.(sav|txt)$/i,'').replace(/\.sav$/i,'')+'_editado';
+ $('intro').classList.add('hide');['saveBtn','broken','tabs'].forEach(i=>$(i).classList.remove('hide'));
+ $('openBtn').textContent='Abrir outro';renderTabs();show(tab);mDraft=null;mHist=[];say('Save carregado: '+S.chars().length+' bonecos.')}
+
+$('openBtn').onclick=()=>$('file').click();
+$('drop').onclick=()=>$('file').click();
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')$('file').click()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(f)load(new Uint8Array(await f.arrayBuffer()),f.name);e.target.value=''};
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)load(new Uint8Array(await f.arrayBuffer()),f.name)});
+$('brokenChk').onchange=e=>{brk=e.target.checked;document.body.classList.toggle('brk',brk);say(brk?'Modo quebrado ligado: os limites do jogo foram liberados.':'Modo normal: só o que o jogo permite.');if(openFig)drawSheet();else if(panel)panel();if(S&&tab==='pFig')renderFigs()};
+
+function renderTabs(){$('tabs').innerHTML=TABS.map(([id,n])=>`<button role="tab" data-t="${id}" aria-selected="${id===tab}">${n}</button>`).join('')}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(tab==='pHis'&&b.dataset.t!=='pHis'&&mDirty()){say('Salve ou descarte as alterações das missões antes de sair da aba.');return}tab=b.dataset.t;renderTabs();show(tab)};
+function show(id){TABS.forEach(([t])=>$(t).classList.toggle('hide',t!==id));({pFig:renderFigs,pChip:renderChip,pJog:renderJog,pAce:renderAce,pHis:renderHis,pOn:renderOn})[id]()}
+
+/* ---------- figuras ---------- */
+const COL={hp:'#e53935',atk:'#ff8f00',spd:'#00bcd4',luck:'#00b248',dodge:'#9c27b0'};
+const PRE={pv:['Poder + Vida',['hp','atk']],vd:['Vida + Esquiva',['hp','dodge']],vl:['Vida + Sorte',['hp','luck']],eq:['Equilibrado',STATS]};
+const preset=(k,lv)=>{const cap=brk?Math.max(16,choices(lv)):choices(lv),t={hp:0,atk:0,spd:0,luck:0,dodge:0},ss=PRE[k][1];let i=0,n=cap,guard=0;
+ while(n>0&&guard++<500){const s=ss[i++%ss.length];if(t[s]<capStat(s,lv,brk)){t[s]++;n--}else if(ss.every(x=>t[x]>=capStat(x,lv,brk)))break}return t};
+const fdef=c=>FN[g(c,'characterUID')]||[g(c,'characterUID'),'Figura '+g(c,'characterUID'),1,0,0];
+const chipOk=(c,u)=>{const ch=CHN[u];return !ch||ch[3]<0||ch[3]===CL[g(c,'characterUID')]};
+const pic=(k,u,sz,cls)=>`<img src="${IMG(k,u)}" alt="" width="${sz}" height="${sz}" class="${cls||''}" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const usedOf=t=>STATS.reduce((a,s)=>a+t[s],0);
+const baseLine=u=>{const b=FB[u];return b?`Status do boneco (fixo do jogo): Vida ${b[0]} · Sorte ${b[3]}% · Esquiva ${b[4]}%`:''};
+let sel=new Set(),ff='all';
+$('q').oninput=renderFigs;
+$('ffl').onclick=e=>{const b=e.target.closest('button');if(!b)return;ff=b.dataset.ff;[...$('ffl').children].forEach(x=>x.setAttribute('aria-pressed',x===b));renderFigs()};
+const fOk=c=>ff==='all'||(ff==='fav'&&g(c,'isFavorite'))||(ff==='max'&&g(c,'level')===20)||(ff==='low'&&g(c,'level')<20);
+function renderFigs(){
+ const cs=S.chars(),q=$('q').value.trim().toLowerCase();
+ const rows=cs.filter(c=>fOk(c)&&(!q||fdef(c)[1].toLowerCase().includes(q)));
+ const tot=FIG.filter(f=>f[2]).length,uniq=new Set(cs.map(c=>g(c,'characterUID'))).size;
+ $('figCount').textContent=`${cs.length} bonecos no inventário (${uniq} de ${tot} diferentes). Toque para editar; marque a caixinha para editar vários juntos.`;
+ $('bulkBtn').textContent=`Editar selecionados (${sel.size})`;
+ $('grid').innerHTML=rows.map(c=>{const f=fdef(c),t=tiersOf(c),u=g(c,'uid'),ch=g(c,'modChipUID'),sr=g(c,'shinyRank');
+  return `<div class="fig r${f[4]} ${sel.has(u)?'sel':''}" data-uid="${u}" role="button" tabindex="0">
+  <label class="ck" aria-label="selecionar"><input type="checkbox" data-sel="${u}" ${sel.has(u)?'checked':''}></label>
+  <div class="fh">${pic('fig',f[0],56,'pt')}<div><span class="nm">${esc(f[1])}${g(c,'isFavorite')?' ♥':''}</span>
+  <span class="lv"><span>Nível ${g(c,'level')} · ${CLN[CL[f[0]]??6]}</span></span>
+  <span class="lv"><span style="color:#d4a000">${'★'.repeat(sr)}${'☆'.repeat(Math.max(0,3-sr))}</span>${ch>=0&&CHN[ch]?pic('chip',ch,22,'ci'):''}</span></div></div>
+  <span class="bars">${STATS.map(s=>`<i title="${SN[s]} ${t[s]}"><b style="width:${Math.min(100,t[s]/8*100)}%;background:${COL[s]}"></b></i>`).join('')}</span>
+  <span class="lv">${STATS.map(s=>`<span>${SN[s].slice(0,3)} ${t[s]}</span>`).join('')}</span></div>`}).join('')}
+$('grid').onclick=e=>{const cb=e.target.closest('[data-sel]');
+ if(cb){const u=+cb.dataset.sel;cb.checked?sel.add(u):sel.delete(u);cb.closest('.fig').classList.toggle('sel',cb.checked);$('bulkBtn').textContent=`Editar selecionados (${sel.size})`;return}
+ if(e.target.closest('.ck'))return;
+ const b=e.target.closest('.fig');if(!b)return;const c=S.chars().find(x=>g(x,'uid')===+b.dataset.uid);if(c)openSheet(c)};
+$('grid').onkeydown=e=>{if(e.key==='Enter'&&e.target.classList.contains('fig'))e.target.click()};
+$('selAll').onclick=()=>{const q=$('q').value.trim().toLowerCase();S.chars().filter(c=>fOk(c)&&(!q||fdef(c)[1].toLowerCase().includes(q))).forEach(c=>sel.add(g(c,'uid')));renderFigs()};
+$('selNone').onclick=()=>{sel.clear();renderFigs()};
+
+/* escolha de chip com imagens */
+function chipGrid(c,cur,attr){
+ const list=CHIPS.filter(ch=>brk||!c||chipOk(c,ch[0])||cur===ch[0]);
+ return `<div class="chipg"><button data-${attr}="-1" aria-pressed="${cur===-1}" class="cg"><span class="nochip">✕</span><span>Nenhum</span></button>
+ ${list.map(ch=>`<button data-${attr}="${ch[0]}" aria-pressed="${cur===ch[0]}" class="cg" title="${esc(ch[2])}">${pic('chip',ch[0],44)}<span>${esc(ch[1])}${ch[3]>=0?`<small>só ${CLN[ch[3]]}</small>`:''}</span></button>`).join('')}</div>`}
+
+/* adicionar bonecos (vários, com quantidade) */
+let addQ={};
+$('addBtn').onclick=()=>{addQ={};openPanel(drawAdd)};
+function drawAdd(){const have={};S.chars().forEach(c=>{const u=g(c,'characterUID');have[u]=(have[u]||0)+1});
+ const list=FIG.filter(f=>f[2]||brk),n=Object.values(addQ).reduce((a,b)=>a+b,0);
+ $('sheetIn').innerHTML=`<div class="tb" style="justify-content:space-between"><h2>Adicionar bonecos</h2><button id="close">Fechar</button></div>
+ <p class="note">Escolha quantos quiser de cada um (pode repetir). Eles entram no nível 1 e já ficam selecionados para você evoluir.</p>
+ <div class="tb"><input type="search" id="aq" placeholder="Buscar…" aria-label="Buscar boneco para adicionar"><button id="aMiss">Marcar os que faltam</button><button id="aClr">Limpar</button></div>
+ <div class="list" id="alist">${list.map(f=>`<div class="pick r${f[4]} ${addQ[f[0]]?'on':''}" data-f="${f[0]}" data-n="${esc(f[1].toLowerCase())}">
+  <span class="fh">${pic('fig',f[0],44,'pt')}<span><b>${esc(f[1])}</b><br><span class="note">${CLN[CL[f[0]]??6]}${have[f[0]]?' · você tem '+have[f[0]]:''}${f[3]?' · secreto':''}${!f[2]?' · desativado':''}</span></span></span>
+  <span class="qty"><button data-q="-1" aria-label="menos">−</button><b>${addQ[f[0]]||0}</b><button data-q="1" aria-label="mais">+</button></span></div>`).join('')}</div>
+ <div class="tb" style="position:sticky;bottom:-28px;background:var(--bg);padding:12px 0"><button id="aGo" style="background:var(--pink);color:#fff;flex:1">Adicionar ${n} boneco${n===1?'':'s'}</button></div>`;
+ const aq=$('aq');aq.oninput=()=>{const v=aq.value.trim().toLowerCase();document.querySelectorAll('#alist .pick').forEach(p=>p.classList.toggle('hide',!!v&&!p.dataset.n.includes(v)))}}
+let panel=null;
+function openPanel(fn){panel=fn;openFig=null;draft=null;$('sheet').className='r1';$('sheet').classList.remove('hide');fn()}
+
+/* edição em massa */
+let bulk={level:20,t:null,p:'pv',sr:3,chip:-2};
+$('bulkBtn').onclick=()=>{if(!sel.size){say('Marque a caixinha dos bonecos que quer editar (ou "Selecionar todos").');return}openPanel(drawBulk)};
+function statRows(t,lv,attr){return STATS.map(s=>`<div class="st"><span>${SN[s]}</span><button data-${attr}="${s}" data-d="-1" aria-label="menos ${SN[s]}">−</button>
+  <span class="v">${t[s]}<small>máx ${capStat(s,lv,brk)}${brk?'':''}</small></span><button data-${attr}="${s}" data-d="1" aria-label="mais ${SN[s]}">+</button>
+  <span class="meter"><b style="width:${t[s]/Math.max(1,capStat(s,lv,brk))*100}%;background:${COL[s]}"></b></span></div>`).join('')}
+function ptsLine(t,lv){const cap=choices(lv),u=usedOf(t);
+ if(brk)return `<div class="pts">Melhorias: ${u} (modo quebrado, sem limite de escolhas)</div>`;
+ return `<div class="pts ${u!==cap?'over':''}">Melhorias: ${u} de ${cap}${u<cap?` · faltam ${cap-u}`:u>cap?` · sobrando ${u-cap}`:' ✓'}</div>`}
+function drawBulk(){const t=bulk.t||preset(bulk.p||'pv',bulk.level);bulk.t=t;
+ $('sheetIn').innerHTML=`<div class="tb" style="justify-content:space-between"><h2>${sel.size} bonecos selecionados</h2><button id="close">Fechar</button></div>
+ <div class="sec"><h3>Nível e melhorias</h3>
+ <div class="lvrow"><span>Nível</span><input type="range" id="blv" min="1" max="20" value="${bulk.level}" aria-label="Nível"><b>${bulk.level}</b></div>
+ <div class="seg">${Object.entries(PRE).map(([k,[n]])=>`<button data-bp="${k}" aria-pressed="${bulk.p===k}">${n}</button>`).join('')}</div>
+ ${ptsLine(t,bulk.level)}${statRows(t,bulk.level,'bs')}
+ <button id="bApplyLv" style="background:var(--pink);color:#fff;width:100%;margin-top:6px">Aplicar nível e melhorias nos ${sel.size}</button></div>
+ <div class="sec"><h3>Habilidades douradas</h3><div class="seg">${[0,1,2,3].map(r=>`<button data-br="${r}" aria-pressed="${bulk.sr===r}">${r?'★'.repeat(r):'Nenhuma'}</button>`).join('')}</div>
+ <button id="bApplySr" style="background:var(--pink);color:#fff;width:100%;margin-top:10px">Aplicar douradas nos ${sel.size}</button></div>
+ <div class="sec"><h3>Chip</h3>${chipGrid(null,bulk.chip,'bc')}
+ <p class="note">${brk?'Modo quebrado: o chip vai em todos, mesmo se a classe não bater.':'Só entra nos bonecos da classe certa e de nível 10 ou mais. Ligue o Modo quebrado para forçar.'}</p>
+ <button id="bApplyChip" style="background:var(--pink);color:#fff;width:100%">Aplicar chip nos ${sel.size}</button></div>`}
+const selChars=()=>S.chars().filter(c=>sel.has(g(c,'uid')));
+const validT=(t,lv)=>brk||(usedOf(t)===choices(lv)&&STATS.every(s=>t[s]<=capStat(s,lv,false)));
+
+/* ficha do boneco */
+let openFig=null,draft=null;
+const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:9999,atk:999,spd:999,luck:100,dodge:100}};
+function openSheet(c){panel=null;openFig=c;const f=fdef(c);
+ if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:tiersOf(c),sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
+ $('sheet').className='r'+f[4];$('sheet').classList.remove('hide');drawSheet()}
+function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=validT(draft.t,draft.level);
+ $('sheetIn').innerHTML=`
+ <div class="tb" style="justify-content:space-between;flex-wrap:nowrap"><div class="fh">${pic('fig',f[0],72,'pt')}<div><h2>${esc(f[1])}</h2><p class="note" style="margin:0">${CLN[CL[f[0]]??6]} · boneco nº ${g(c,'uid')}</p></div></div><button id="close">Fechar</button></div>
+ <p class="note">${baseLine(f[0])}</p>
+ <div class="lvrow"><span>Nível</span><input type="range" id="lv" min="1" max="20" value="${draft.level}" aria-label="Nível"><b id="lvn">${draft.level}</b></div>
+ <p class="note">Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20).</p>
+ ${ptsLine(draft.t,draft.level)}${statRows(draft.t,draft.level,'s')}
+ <div class="seg" style="margin-top:12px">${Object.entries(PRE).map(([k,[n]])=>`<button data-p="${k}">${n}</button>`).join('')}${brk?'<button data-p="zero">Zerar</button>':''}</div>
+ <div class="sec"><h3>Habilidades douradas</h3><div class="seg">${[0,1,2,3].map(r=>`<button data-sr="${r}" aria-pressed="${draft.sr===r}">${r?'★'.repeat(r):'Nenhuma'}</button>`).join('')}</div></div>
+ <div class="sec"><h3>Chip</h3>${chipGrid(c,draft.chip,'ch')}
+ <p class="note">${draft.chip>=0&&CHN[draft.chip]?esc(CHN[draft.chip][2]):'Sem chip equipado.'}${!cOk?' <b style="color:var(--red)">Classe diferente: só funciona forçado pelo modo quebrado.</b>':''}${draft.level<10&&!brk?' O espaço de chip abre no nível 10.':''}</p></div>
+ <div class="row2"><label style="flex-direction:row;align-items:center;display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fav" ${g(c,'isFavorite')?'checked':''} style="width:22px;height:22px;accent-color:var(--pink)"> Favorito</label></div>
+ <div class="brkbox ${brk?'':'hide'}">
+  <h3>Status base (quebrado)</h3>
+  <p class="note">-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima. Experimental: teste antes.</p>
+  <div class="seg"><button data-bb="forte">Forte</button><button data-bb="absurdo">Absurdo</button><button data-bb="normal">Voltar ao normal</button><button data-bb="x10">×10 no que está</button></div>
+  <div class="row2">${STATS.map(s=>`<label>${SN[s]}<input type="number" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
+ </div>
+ ${!brk?'<p class="note">Quer passar dos limites? Ligue o <b>Modo quebrado</b> lá em cima.</p>':''}
+ <div class="tb" style="margin-top:14px"><button id="apply" style="background:${ok?'var(--pink)':'#9e9e9e'};color:#fff;flex:1">Aplicar</button><button id="dup">Duplicar boneco</button></div>`}
+const clampT=(t,lv)=>{if(brk)return;for(const s of STATS)t[s]=Math.min(t[s],capStat(s,lv,false));let u=usedOf(t);const cap=choices(lv);
+ while(u>cap){const s=STATS.reduce((a,x)=>t[x]>t[a]?x:a,'hp');t[s]--;u--}};
+function closeSheet(){$('sheet').classList.add('hide');openFig=null;draft=null;panel=null}
+function stepStat(t,s,d,lv){const cap=choices(lv);
+ if(d>0&&t[s]>=capStat(s,lv,brk))return say(brk?`${SN[s]} já está no máximo do jogo (${UP[s].length}). Para passar disso, use o status base abaixo.`:`${SN[s]} já está no máximo (${capStat(s,lv,false)}): o jogo não deixa escolher a mesma melhoria duas vezes seguidas.`),false;
+ if(d>0&&!brk&&usedOf(t)>=cap)return say('Todas as melhorias do nível '+lv+' já foram usadas. Tire de outra.'),false;
+ t[s]=Math.max(0,t[s]+d);return true}
+$('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeSheet();return}
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.q){const p=b.closest('.pick'),f=+p.dataset.f;addQ[f]=Math.max(0,(addQ[f]||0)+ +b.dataset.q);p.querySelector('.qty b').textContent=addQ[f];p.classList.toggle('on',addQ[f]>0);
+  const n=Object.values(addQ).reduce((a,c)=>a+c,0);$('aGo').textContent=`Adicionar ${n} boneco${n===1?'':'s'}`;return}
+ if(b.id==='aMiss'){const have=new Set(S.chars().map(c=>g(c,'characterUID')));FIG.forEach(f=>{if(f[2]&&!have.has(f[0]))addQ[f[0]]=Math.max(addQ[f[0]]||0,1)});drawAdd();return}
+ if(b.id==='aClr'){addQ={};drawAdd();return}
+ if(b.id==='aGo'){let n=0;for(const[f,k]of Object.entries(addQ))for(let i=0;i<k;i++){const c=S.addFig(+f);sel.add(g(c,'uid'));n++}
+  if(!n){say('Escolha pelo menos um boneco.');return}closeSheet();renderFigs();say(n+' bonecos adicionados e já selecionados. Toque em "Editar selecionados" para evoluir.');return}
+ /* em massa */
+ if(b.dataset.bp){bulk.p=b.dataset.bp;bulk.t=null;drawBulk();return}
+ if(b.dataset.bs){if(stepStat(bulk.t,b.dataset.bs,+b.dataset.d,bulk.level)){bulk.p='';drawBulk()}return}
+ if(b.dataset.br){bulk.sr=+b.dataset.br;drawBulk();return}
+ if(b.dataset.bc){bulk.chip=+b.dataset.bc;drawBulk();return}
+ if(b.id==='bApplyLv'){if(!validT(bulk.t,bulk.level))return say(`Distribua exatamente ${choices(bulk.level)} melhorias (máx. ${capStat('hp',bulk.level,false)} em cada).`);
+  selChars().forEach(c=>S.applyFig(c,bulk.level,{...bulk.t},brk));say(`Nível ${bulk.level} aplicado em ${sel.size} bonecos.`);renderFigs();return}
+ if(b.id==='bApplySr'){selChars().forEach(c=>S.setShiny(c,bulk.sr));say('Habilidades douradas aplicadas.');renderFigs();return}
+ if(b.id==='bApplyChip'){const u=bulk.chip;if(u===-2)return say('Escolha um chip.');let ok=0,skip=0;
+  selChars().forEach(c=>{if(u<0||brk||(chipOk(c,u)&&g(c,'level')>=10)){S.setChip(c,u);ok++}else skip++});
+  say(`Chip aplicado em ${ok}${skip?`; ${skip} pulados (classe ou nível)`:''}.`);renderFigs();return}
+ /* ficha */
+ if(!draft)return;
+ if(b.dataset.s){if(stepStat(draft.t,b.dataset.s,+b.dataset.d,draft.level))drawSheet();return}
+ if(b.dataset.p){draft.t=b.dataset.p==='zero'?{hp:0,atk:0,spd:0,luck:0,dodge:0}:preset(b.dataset.p,draft.level);drawSheet();return}
+ if(b.dataset.sr){draft.sr=+b.dataset.sr;drawSheet();return}
+ if(b.dataset.ch){draft.chip=+b.dataset.ch;drawSheet();return}
+ if(b.dataset.bb){const k=b.dataset.bb;for(const s of STATS)draft.base[s]=k==='normal'?-1:k==='x10'?(draft.base[s]>0?draft.base[s]*10:(FB[fdef(draft.c)[0]]||[20,5,10,10,10])[STATS.indexOf(s)]*10||100):BR[k][s];drawSheet();return}
+ if(b.id==='apply'||b.id==='dup'){
+  if(!validT(draft.t,draft.level))return say(`Distribua exatamente ${choices(draft.level)} melhorias (máx. ${capStat('hp',draft.level,false)} em cada). Ou ligue o Modo quebrado.`);
+  let c=draft.c;if(b.id==='dup')c=S.addFig(g(draft.c,'characterUID'));
+  S.applyFig(c,draft.level,{...draft.t},brk);S.setShiny(c,draft.sr);
+  if(draft.chip<0||brk||chipOk(c,draft.chip))S.setChip(c,draft.chip);
+  st(c,'isFavorite',$('fav').checked);
+  if(brk)for(const s of STATS)st(c,BASE[s],+$('b_'+s).value|0);
+  draft=null;openSheet(c);
+  say(b.id==='dup'?'Cópia criada com a mesma evolução.':'Boneco atualizado.');renderFigs()}};
+$('sheet').oninput=e=>{
+ if(e.target.id==='lv'){draft.level=+e.target.value;clampT(draft.t,draft.level);drawSheet();$('lv').focus()}
+ if(e.target.id==='blv'){bulk.level=+e.target.value;if(bulk.p)bulk.t=null;else clampT(bulk.t,bulk.level);drawBulk();$('blv').focus()}
+ if(e.target.id&&e.target.id.startsWith('b_')&&draft)draft.base[e.target.id.slice(2)]=+e.target.value|0};
+
+/* ---------- chips (inventário) ---------- */
+function renderChip(){const inv=S.inv();
+ $('pChip').innerHTML=`<div class="panel"><h2>Chips no inventário</h2><p class="note">Use − e + (ou toque no número para digitar). Para equipar num boneco, use a ficha dele ou "Editar selecionados".</p>
+ <div class="list">${CHIPS.map(c=>`<div class="pick" style="grid-template-columns:48px 1fr;--rc:${['#9e9e9e','#0091ea','#ff8f00'][c[4]]||'#9e9e9e'}">${pic('chip',c[0],48)}<div><b>${esc(c[1])}</b>${c[3]>=0?' <span class="note">· só '+CLN[c[3]]+'</span>':''}<br><span class="note">${esc(c[2])}</span>
+ <div class="qty" style="margin-top:6px"><button data-cd="-1" data-ch="${c[0]}" aria-label="menos">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" data-cn="${c[0]}" value="${inv[c[0]]||0}" aria-label="Quantidade de ${esc(c[1])}" style="width:70px;text-align:center;font-weight:900"><button data-cd="1" data-ch="${c[0]}" aria-label="mais">+</button><button data-cd="5" data-ch="${c[0]}">+5</button></div></div></div>`).join('')}</div></div>`}
+$('pChip').onclick=e=>{const b=e.target.closest('[data-cd]');if(!b)return;const u=+b.dataset.ch,inp=$('pChip').querySelector(`[data-cn="${u}"]`),n=Math.max(0,(parseInt(inp.value)||0)+ +b.dataset.cd);inp.value=n;S.setItem(u,n)};
+$('pChip').oninput=e=>{const u=e.target.dataset.cn;if(!u)return;const v=e.target.value.replace(/\D/g,'');if(v!==e.target.value)e.target.value=v;S.setItem(+u,parseInt(v)||0)};
+$('pChip').addEventListener('focusin',e=>{if(e.target.dataset.cn)setTimeout(()=>e.target.select(),0)});
+$('pChip').addEventListener('focusout',e=>{if(e.target.dataset.cn&&e.target.value==='')e.target.value='0'});
+
+/* ---------- jogador ---------- */
+function renderJog(){const p=S.pd,sk=S.kvStr('GAME_SKIN_NAME');
+ $('pJog').innerHTML=`<div class="panel"><h2>Jogador</h2><div class="row2">
+ <label>Moedas<input type="number" id="j_coin" value="${g(p,'currency')}"></label>
+ <label>Moedas arco-íris<input type="number" id="j_rain" value="${g(p,'rainbowCurrency')}"></label>
+ <label>Dia no jogo<input type="number" id="j_day" value="${g(p,'currentDay')}"></label></div>
+ <p class="note">Mudanças nesta aba valem na hora. O nome que aparece no online fica na aba Online.</p></div>
+ <div class="panel"><h2>Titã que você escolheu no começo</h2>
+ ${sk?`<div class="seg">${Object.entries(SKN).map(([k,n])=>`<button data-sk="${k}" aria-pressed="${sk.txt===k}">${n}</button>`).join('')}</div>
+ <label class="list" style="margin-top:10px"><label><input type="checkbox" id="tcFix" checked> Ajustar as missões "Ciclo do Tempo" (o jogo deixa aberta só a do Titã escolhido)</label></label>
+ <p class="note">Troca só o Titã com quem você anda pela cidade e a missão "Ciclo do Tempo" dele. Bonecos, moedas e progresso continuam iguais.</p>`:'<p class="note">Esse save não tem essa informação.</p>'}</div>`}
+$('pJog').oninput=e=>{const p=S.pd,v=e.target.value;
+ if(e.target.id==='j_name')S.P.d(g(p,'name')).txt=v;
+ if(e.target.id==='j_coin')st(p,'currency',+v|0);if(e.target.id==='j_rain')st(p,'rainbowCurrency',+v|0);if(e.target.id==='j_day')st(p,'currentDay',+v|0)};
+$('pJog').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,sk=S.kvStr('GAME_SKIN_NAME');sk.txt=k;
+ mDraft=null;if($('tcFix').checked){const done=new Set(S.doneMissions());for(const[t,us]of Object.entries(TC))us.forEach(u=>t===k?done.delete(u):done.add(u));S.setDone([...done])}
+ say('Titã inicial: '+SKN[k]);renderJog()};
+
+/* ---------- acessórios ---------- */
+const ACC_CUT=new Set([41]);
+function renderAce(){const have=S.il(S.pd,'accessoriesAcquired');
+ $('pAce').innerHTML=`<div class="panel"><h2>Acessórios</h2><div class="tb"><button id="a_all">Marcar todos</button><button id="a_none">Desmarcar todos</button></div>
+ <div class="list">${ACC.map(([u,n])=>{const cut=ACC_CUT.has(u),dis=cut&&!brk&&!have.includes(u);return `<label style="${cut?'opacity:.75':''}"><input type="checkbox" data-a="${u}" ${have.includes(u)?'checked':''} ${dis?'disabled':''}>${pic('acc',u,40)}<span>${esc(n)}${cut?'<br><span class="note">Cortado do jogo: usa ícone e modelo da Kryptonita. Só no modo quebrado.</span>':''}</span></label>`}).join('')}</div></div>`}
+$('pAce').onchange=()=>{S.setIl(S.pd,'accessoriesAcquired',[...$('pAce').querySelectorAll('[data-a]:checked')].map(x=>+x.dataset.a))};
+$('pAce').onclick=e=>{if(e.target.id==='a_all'||e.target.id==='a_none'){S.setIl(S.pd,'accessoriesAcquired',e.target.id==='a_all'?ACC.map(a=>a[0]).filter(u=>brk||!ACC_CUT.has(u)):[]);renderAce()}};
+
+/* ---------- missões (com rascunho: nada muda no save até você salvar) ---------- */
+let mf='all',mDraft=null,tDraft=null,mHist=[];
+const mDirty=()=>{if(!mDraft)return 0;const a=new Set(S.doneMissions()),t=new Set(S.tours());let n=0;
+ MISS.forEach(m=>{if(a.has(m[0])!==mDraft.has(m[0]))n++});TOUR.forEach(x=>{if(t.has(x)!==tDraft.has(x))n++});return n};
+function renderHis(){if(!mDraft){mDraft=new Set(S.doneMissions());tDraft=new Set(S.tours())}
+ const act=new Set(S.activeMissions()),q=($('mq')?.value||'').toLowerCase(),dirty=mDirty(),orig=new Set(S.doneMissions());
+ const list=MISS.filter(m=>(mf==='all'||(mf==='main')===(m[2]===0))&&(!q||(m[1]+' '+m[3]).toLowerCase().includes(q)));
+ $('pHis').innerHTML=`${dirty?`<div class="save-bar"><span style="flex:1">${dirty} ${dirty>1?'alterações':'alteração'} não salva${dirty>1?'s':''}</span><button id="mSave" style="background:var(--pink);color:#fff">Salvar</button><button id="mDisc">Descartar</button></div>`:''}
+ ${mHist.length&&!dirty?`<div class="tb"><button id="mUndo">↶ Desfazer último salvamento</button></div>`:''}
+ <p class="warn">Marcado = concluída. Desmarcar uma missão concluída faz ela voltar a ficar pendente (para fazer de novo). Nada muda até você tocar em <b>Salvar</b>, e dá para desfazer depois. A história também depende de conversas, então algumas podem não reaparecer sozinhas.</p>
+ <div class="panel"><h2>Missões (${mDraft.size} concluídas)</h2>
+ <div class="tb"><input type="search" id="mq" placeholder="Buscar missão…" value="${esc(q)}" aria-label="Buscar missão">
+ <div class="chips" id="mflt">${[['all','Todas'],['main','Principais'],['side','Secundárias']].map(([k,n])=>`<button data-mf="${k}" aria-pressed="${mf===k}">${n}</button>`).join('')}</div></div>
+ <div class="tb"><button data-h="m1">Marcar as ${list.length} visíveis</button><button data-h="m0">Desmarcar as visíveis</button></div>
+ <div class="list">${list.map(m=>{const ch=mDraft.has(m[0])!==orig.has(m[0]);return `<label style="align-items:flex-start;padding:8px 10px;${ch?'box-shadow:inset 0 0 0 2px var(--yel)':''}"><input type="checkbox" data-m="${m[0]}" ${mDraft.has(m[0])?'checked':''} style="margin-top:3px">
+ <span><b>${esc(m[1])}</b>${m[2]===0?' <span class="tag" style="--rc:var(--pink)">história</span>':''}${act.has(m[0])?' <span class="tag" style="--rc:#00838f">ativa</span>':''}${ch?' <span class="tag" style="--rc:#b38f00">alterada</span>':''}<br><span class="note">${esc(m[3])}</span></span></label>`}).join('')}</div></div>
+ <div class="panel"><h2>Torneios vencidos</h2><div class="tb"><button data-h="t1">Marcar todos</button><button data-h="t0">Desmarcar todos</button></div>
+ <div class="list">${TOUR.map((n,i)=>`<label><input type="checkbox" data-t="${i}" ${tDraft.has(n)?'checked':''}>${esc(TOURPT[n]||n)}</label>`).join('')}</div></div>`;
+ const mq=$('mq');mq.oninput=()=>{const p=mq.selectionStart;renderHis();$('mq').focus();$('mq').setSelectionRange(p,p)}}
+$('pHis').onchange=e=>{const x=e.target;if(x.dataset.m){x.checked?mDraft.add(+x.dataset.m):mDraft.delete(+x.dataset.m);renderHis()}
+ if(x.dataset.t){const n=TOUR[+x.dataset.t];x.checked?tDraft.add(n):tDraft.delete(n);renderHis()}};
+$('pHis').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.mf){mf=b.dataset.mf;renderHis();return}
+ if(b.id==='mSave'){mHist.push({m:S.doneMissions(),t:S.tours()});S.setDone([...mDraft]);S.setTours(TOUR.filter(x=>tDraft.has(x)));mDraft=null;renderHis();say('Missões salvas. Dá para desfazer.');return}
+ if(b.id==='mDisc'){mDraft=null;renderHis();say('Alterações descartadas.');return}
+ if(b.id==='mUndo'){const h=mHist.pop();S.setDone(h.m);S.setTours(h.t);mDraft=null;renderHis();say('Voltou para como estava antes.');return}
+ const h=b.dataset.h;if(!h)return;
+ if(h[0]==='m')$('pHis').querySelectorAll('[data-m]').forEach(x=>h[1]==='1'?mDraft.add(+x.dataset.m):mDraft.delete(+x.dataset.m));
+ else TOUR.forEach(n=>h[1]==='1'?tDraft.add(n):tDraft.delete(n));renderHis()};
+
+/* ---------- online ---------- */
+function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName'));
+ const opt=(l,id)=>`<select id="${id}" aria-label="palavra">${['',...l].map(w=>`<option>${esc(w)}</option>`).join('')}</select>`;
+ $('pOn').innerHTML=`<p class="warn">Isto é a cópia guardada no aparelho do seu perfil online. Se o servidor guarda o próprio valor, ele pode sobrescrever ou ignorar o que você mudar aqui.</p>
+ <div class="panel"><h2>Nome no online</h2>
+ <label class="note" style="display:grid;gap:4px">Nome (texto livre)<input type="text" id="o_name" value="${esc(nm?nm.txt:'')}" maxlength="40"></label>
+ <p class="note">O jogo monta o nome com 3 partes grudadas (palavra + palavra + final). Monte pelas listas oficiais ou escreva o que quiser acima.</p>
+ <div class="row2">${opt(NW[0],'n1')}${opt(NW[1],'n2')}${opt(NW[2],'n3')}</div>
+ <button id="nBuild">Usar as palavras escolhidas</button></div>
+ <div class="panel"><h2>Ranqueado</h2><div class="row2">
+ <label>Nível no online<input type="number" id="o_level" value="${g(v,'level')}"></label>
+ <label>XP no online<input type="number" id="o_currentXP" value="${g(v,'currentXP')}"></label>
+ <label>Pontos do ranqueado (0 a 5000)<input type="number" id="o_skillRating" value="${g(v,'skillRating')}"></label>
+ <label>Sequência de vitórias<input type="number" id="o_currentWinStreak" value="${g(v,'currentWinStreak')}"></label></div>
+ <p class="note">ID do jogador: ${esc(S.P.d(g(v,'playerID')).txt)}</p></div>`}
+$('pOn').oninput=e=>{const v=S.P.byClass('PvpData')[0],id=e.target.id;
+ if(id==='o_name'){S.P.d(g(v,'playerName')).txt=e.target.value;return}
+ if(id.startsWith('o_')){const f=id.slice(2);st(v,f,+e.target.value|0);
+  if(f==='level')st(v,'previousLevel',+e.target.value|0);if(f==='skillRating')st(v,'previousSkillRating',+e.target.value|0);if(f==='currentXP')st(v,'previousXP',+e.target.value|0)}};
+$('pOn').onclick=e=>{if(e.target.id!=='nBuild')return;const n=$('n1').value+$('n2').value+$('n3').value;if(!n)return say('Escolha as palavras.');
+ $('o_name').value=n;S.P.d(g(S.P.byClass('PvpData')[0],'playerName')).txt=n;say('Nome: '+n)};
+
+/* ---------- baixar ---------- */
+let dl=null;(window.claude?.use?window.claude.use('downloads'):Promise.resolve(null)).then(x=>dl=x).catch(()=>{});
+$('saveBtn').onclick=async()=>{if(!S)return;let bytes;try{bytes=S.bytes();new Save(bytes)}catch(e){say('Erro ao montar o save: '+e.message);return}
+ if(!dl){/* fora do Claude (app instalado ou arquivo): baixa direto como .sav */
+  try{const url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'})),a=document.createElement('a');
+   a.href=url;a.download=fname+'.sav';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);
+   say('Save baixado! Importe ele no mod.')}catch(e){say('Não deu para baixar: '+e.message)}return}
+ try{await dl.save({filename:fname+'.txt',data:bytes});say('Save baixado! Importe ele no mod (o .txt funciona).')}
+ catch(e){say(e&&e.code==='declined'?'Download cancelado.':e&&e.code==='host_unavailable'?'Este app não salva arquivos. Abra no navegador do celular ou no PC.':'Não deu para baixar: '+(e&&e.code||e))}};
+
+/* mantém o save aberto se a página for atualizada */
+const H=window.claude?.hot;
+H?.snapshot?.(()=>S?{b:b64e(S.bytes()),n:fname,brk}:{});
+const start=d=>{if(d&&d.b){fname=d.n||fname;if(d.brk){$('brokenChk').checked=true;brk=true;document.body.classList.add('brk')}load(b64d(d.b))}};
+H?.ready?H.ready(start):start(H?.data);
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>
