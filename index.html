@@ -487,8 +487,8 @@ const validT=(t,lv)=>brk||(usedOf(t)===choices(lv)&&STATS.every(s=>t[s]<=capStat
 
 /* ficha do boneco */
 let openFig=null,draft=null;
-const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:9999,atk:500,spd:500,luck:100,dodge:100}};
-const BMAX={hp:999999,atk:5000,spd:5000,luck:100,dodge:100};
+const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:100000000,atk:50000000,spd:100000,luck:100,dodge:100}};
+const BMAX={hp:500000000,atk:90000000,spd:10000000,luck:100,dodge:100};
 const clampB=(s,v)=>{v=parseInt(String(v).replace(/[^0-9-]/g,''));if(isNaN(v)||v<0)return -1;return Math.min(v,BMAX[s])};
 function openSheet(c){panel=null;openFig=c;const f=fdef(c);
  if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:tiersOf(c),sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
@@ -510,7 +510,7 @@ function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=valid
   <p class="note">-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima.</p>
   <div class="seg"><button data-bb="forte">Forte</button><button data-bb="absurdo">Absurdo</button><button data-bb="normal">Voltar ao normal</button><button data-bb="x10">×10 no que está</button></div>
   <div class="row2">${STATS.map(s=>`<label>${SN[s]} <span style="font-weight:400">(máx ${BMAX[s].toLocaleString('pt-BR')}${s==='luck'||s==='dodge'?'%':''})</span><input type="text" inputmode="numeric" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
-  <p class="note"><b>Atenção:</b> Poder muito alto estoura a conta de dano do jogo e vira <b>1 de dano</b>. Comece com uns 100–500 e vá subindo. O jogo também volta estes valores ao normal quando salva de novo; para usar quebrado outra vez, carregue o preset de novo pelo mod.</p>
+  <p class="note"><b>Limites tirados do código do jogo:</b> o Poder é multiplicado por até 4 pela barra de ação (e mais por chips e buffs); acima disso a conta passa de 2.147.483.647, estoura e o dano vira <b>1</b>. Sem buffs aguenta até ~536 milhões; o máximo aqui (90 milhões) é seguro mesmo com buffs. Vida perto de 2,1 bilhões estoura quando cura. Sorte e Esquiva: o jogo sorteia de 0 a 99, então 100 já é "sempre". O jogo volta estes valores ao normal quando salva de novo; para usar quebrado outra vez, carregue o preset pelo mod.</p>
  </div>
  ${!brk?'<p class="note">Quer passar dos limites? Ligue o <b>Modo quebrado</b> lá em cima.</p>':''}
  <div class="tb" style="margin-top:14px"><button id="apply" style="background:${ok?'var(--pink)':'#9e9e9e'};color:#fff;flex:1">Aplicar</button><button id="dup">Duplicar boneco</button></div>`}
