@@ -487,7 +487,9 @@ const validT=(t,lv)=>brk||(usedOf(t)===choices(lv)&&STATS.every(s=>t[s]<=capStat
 
 /* ficha do boneco */
 let openFig=null,draft=null;
-const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:9999,atk:999,spd:999,luck:100,dodge:100}};
+const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:9999,atk:500,spd:500,luck:100,dodge:100}};
+const BMAX={hp:999999,atk:5000,spd:5000,luck:100,dodge:100};
+const clampB=(s,v)=>{v=parseInt(String(v).replace(/[^0-9-]/g,''));if(isNaN(v)||v<0)return -1;return Math.min(v,BMAX[s])};
 function openSheet(c){panel=null;openFig=c;const f=fdef(c);
  if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:tiersOf(c),sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
  $('sheet').className='r'+f[4];$('sheet').classList.remove('hide');drawSheet()}
@@ -505,9 +507,10 @@ function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=valid
  <div class="row2"><label style="flex-direction:row;align-items:center;display:flex;gap:8px;color:var(--ink)"><input type="checkbox" id="fav" ${g(c,'isFavorite')?'checked':''} style="width:22px;height:22px;accent-color:var(--pink)"> Favorito</label></div>
  <div class="brkbox ${brk?'':'hide'}">
   <h3>Status base (quebrado)</h3>
-  <p class="note">-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima. Experimental: teste antes.</p>
+  <p class="note">-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima.</p>
   <div class="seg"><button data-bb="forte">Forte</button><button data-bb="absurdo">Absurdo</button><button data-bb="normal">Voltar ao normal</button><button data-bb="x10">×10 no que está</button></div>
-  <div class="row2">${STATS.map(s=>`<label>${SN[s]}<input type="number" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
+  <div class="row2">${STATS.map(s=>`<label>${SN[s]} <span style="font-weight:400">(máx ${BMAX[s].toLocaleString('pt-BR')}${s==='luck'||s==='dodge'?'%':''})</span><input type="text" inputmode="numeric" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
+  <p class="note"><b>Atenção:</b> Poder muito alto estoura a conta de dano do jogo e vira <b>1 de dano</b>. Comece com uns 100–500 e vá subindo. O jogo também volta estes valores ao normal quando salva de novo; para usar quebrado outra vez, carregue o preset de novo pelo mod.</p>
  </div>
  ${!brk?'<p class="note">Quer passar dos limites? Ligue o <b>Modo quebrado</b> lá em cima.</p>':''}
  <div class="tb" style="margin-top:14px"><button id="apply" style="background:${ok?'var(--pink)':'#9e9e9e'};color:#fff;flex:1">Aplicar</button><button id="dup">Duplicar boneco</button></div>`}
@@ -543,20 +546,20 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeShe
  if(b.dataset.p){draft.t=b.dataset.p==='zero'?{hp:0,atk:0,spd:0,luck:0,dodge:0}:preset(b.dataset.p,draft.level);drawSheet();return}
  if(b.dataset.sr){draft.sr=+b.dataset.sr;drawSheet();return}
  if(b.dataset.ch){draft.chip=+b.dataset.ch;drawSheet();return}
- if(b.dataset.bb){const k=b.dataset.bb;for(const s of STATS)draft.base[s]=k==='normal'?-1:k==='x10'?(draft.base[s]>0?draft.base[s]*10:(FB[fdef(draft.c)[0]]||[20,5,10,10,10])[STATS.indexOf(s)]*10||100):BR[k][s];drawSheet();return}
+ if(b.dataset.bb){const k=b.dataset.bb;for(const s of STATS)draft.base[s]=clampB(s,k==='normal'?-1:k==='x10'?(draft.base[s]>0?draft.base[s]*10:((FB[fdef(draft.c)[0]]||[20,5,10,10,10])[STATS.indexOf(s)]*10||100)):BR[k][s]);drawSheet();return}
  if(b.id==='apply'||b.id==='dup'){
   if(!validT(draft.t,draft.level))return say(`Distribua exatamente ${choices(draft.level)} melhorias (máx. ${capStat('hp',draft.level,false)} em cada). Ou ligue o Modo quebrado.`);
   let c=draft.c;if(b.id==='dup')c=S.addFig(g(draft.c,'characterUID'));
   S.applyFig(c,draft.level,{...draft.t},brk);S.setShiny(c,draft.sr);
   if(draft.chip<0||brk||chipOk(c,draft.chip))S.setChip(c,draft.chip);
   st(c,'isFavorite',$('fav').checked);
-  if(brk)for(const s of STATS)st(c,BASE[s],+$('b_'+s).value|0);
+  let cl=false;if(brk)for(const s of STATS){const raw=$('b_'+s).value,v=clampB(s,raw);if(String(v)!==String(parseInt(raw)))cl=true;st(c,BASE[s],v)}
   draft=null;openSheet(c);
-  say(b.id==='dup'?'Cópia criada com a mesma evolução.':'Boneco atualizado.');renderFigs()}};
+  say((b.id==='dup'?'Cópia criada com a mesma evolução.':'Boneco atualizado.')+(cl?' Alguns valores passaram do máximo seguro e foram ajustados.':''));renderFigs()}};
 $('sheet').oninput=e=>{
  if(e.target.id==='lv'){draft.level=+e.target.value;clampT(draft.t,draft.level);drawSheet();$('lv').focus()}
  if(e.target.id==='blv'){bulk.level=+e.target.value;if(bulk.p)bulk.t=null;else clampT(bulk.t,bulk.level);drawBulk();$('blv').focus()}
- if(e.target.id&&e.target.id.startsWith('b_')&&draft)draft.base[e.target.id.slice(2)]=+e.target.value|0};
+ if(e.target.id&&e.target.id.startsWith('b_')&&draft){const k=e.target.id.slice(2);draft.base[k]=e.target.value===''?-1:clampB(k,e.target.value)}};
 
 /* ---------- chips (inventário) ---------- */
 function renderChip(){const inv=S.inv();
