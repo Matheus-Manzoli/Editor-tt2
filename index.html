@@ -441,7 +441,7 @@ $('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')$('file').click()};
 $('file').onchange=async e=>{const f=e.target.files[0];if(f)load(new Uint8Array(await f.arrayBuffer()),f.name);e.target.value=''};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',async e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)load(new Uint8Array(await f.arrayBuffer()),f.name)});
-$('brokenChk').onchange=e=>{brk=e.target.checked;document.body.classList.toggle('brk',brk);say(brk?'Modo quebrado ligado: os limites do jogo foram liberados.':'Modo normal: só o que o jogo permite.');if(openFig)drawSheet();else if(panel)panel();if(S&&tab==='pFig')renderFigs()};
+$('brokenChk').onchange=e=>{brk=e.target.checked;document.body.classList.toggle('brk',brk);say(brk?'Modo quebrado ligado: os limites do jogo foram liberados.':'Modo normal: só o que o jogo permite.');if(openFig)drawSheet();else if(panel)panel();if(S&&tab==='pFig')renderFigs();if(S&&tab==='pOn')renderOn()};
 
 function renderTabs(){$('tabs').innerHTML=TABS.map(([id,n])=>`<button role="tab" data-t="${id}" aria-selected="${id===tab}">${n}</button>`).join('')}
 $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(tab==='pHis'&&b.dataset.t!=='pHis'&&mDirty()){say('Salve ou descarte as alterações das missões antes de sair da aba.');return}tab=b.dataset.t;renderTabs();show(tab)};
@@ -696,13 +696,14 @@ function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName')
  <label class="note" style="display:grid;gap:4px">Nome (texto livre)<input type="text" id="o_name" value="${esc(nm?nm.txt:'')}" maxlength="40"></label>
  <p class="note">O jogo monta o nome com 3 partes grudadas (palavra + palavra + final). Monte pelas listas oficiais ou escreva o que quiser acima.</p>
  <div class="row2">${opt(NW[0],'n1')}${opt(NW[1],'n2')}${opt(NW[2],'n3')}</div>
- <button id="nBuild">Usar as palavras escolhidas</button></div>
- <div class="panel"><h2>Ranqueado</h2><div class="row2">
+ <button id="nBuild">Usar as palavras escolhidas</button>
+ <p class="note">ID do jogador: ${esc(S.P.d(g(v,'playerID')).txt)}</p></div>
+ ${brk?`<div class="panel"><h2>Ranqueado</h2><div class="row2">
  <label>Nível no online<input type="number" id="o_level" value="${g(v,'level')}"></label>
  <label>XP no online<input type="number" id="o_currentXP" value="${g(v,'currentXP')}"></label>
  <label>Pontos do ranqueado (0 a 5000)<input type="number" id="o_skillRating" value="${g(v,'skillRating')}"></label>
  <label>Sequência de vitórias<input type="number" id="o_currentWinStreak" value="${g(v,'currentWinStreak')}"></label></div>
- <p class="note">ID do jogador: ${esc(S.P.d(g(v,'playerID')).txt)}</p></div>`}
+ </div>`:''}`}
 $('pOn').oninput=e=>{const v=S.P.byClass('PvpData')[0],id=e.target.id;
  if(id==='o_name'){S.P.d(g(v,'playerName')).txt=e.target.value;return}
  if(id.startsWith('o_')){const f=id.slice(2);st(v,f,+e.target.value|0);
