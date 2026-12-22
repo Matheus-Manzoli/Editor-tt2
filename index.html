@@ -296,6 +296,10 @@ const TUT_NEW=["BattleTutorial1","BattleTutorial2","PrebattlePart1","PreBattlePa
 const TUT_STEP=["First Battle","Battle Tutorial Part 2","Drag Character to Handheld","Check Character Pre-Battle Info","Character Switch","First Cast","First Channel","First Tofu","Enhance Fig Tower","LOD Com","Customize Abilities","Mod Chip Tower Equip","Equip New ModChip","Accessory Tower Equip","Accessory PreBattle Equip and Usage","Accessory Battle How to Charge","Accessory Battle Use At 100%"];
 const TUT_INT=["PLAYED_TT2_INTRO","GAME_PLAYED_FIRSTMAP_TUTORIAL","GAME_PLAYED_COMM_TUTORIAL","GAME_PLAYED_GLINT_TUTORIAL"];
 const TUT_TRIG=["PLAYER_PLAYED_INTRO_SEQUENCE","FirstBattleTutorial","SecondBattleTutorial","tutorialFirstBattle","tutorialSecondBattle","tutorialEnhancement","tutorialEnhancementUnlocked","tutorialFirstModChip","tutorialFirstModChipFound","tutorialSquadFull","tutorialCastAbility","tutorialTofu"];
+/* bueiros: guid de cada Tunnel nas cenas das cidades (10 em Jump City, 5 em Gotham, 5 em Metrópolis) */
+const TUNNELS=['55a6c9c1-43b3-4791-933c-c748e7e45601','923cce6e-c204-4a99-8810-e9c8dc859fad','76075b7e-4c5a-46ab-bb6b-b02b2549d086','b4522e48-ace1-4418-83a2-bb5ae866733c','3b3868db-c419-4612-9b7f-0a66c464548b','e26a4329-520a-453d-91b3-5f35dfbcf9e2','8570b0a5-0864-4152-88ea-41a7677c117d','227eee5e-c845-440a-96fe-7e3c9100a3f8','2f921132-42fe-44f1-9d84-7a33ce770663','51f75471-b659-48d6-b5fa-a3e280beee0e','b966a45f-7672-480c-a4ec-16e5b820942c','31519dd0-c9d7-43e0-bc9e-1c65e96de9ca','f066882e-f5da-4967-b631-a1e1df2a0457','3843d264-44d6-4c6c-bc9c-1e2c2c05f01a','c713a20d-4156-4344-814a-3e8bbaf382de','c36951f3-b5a9-4aa7-a72d-f8c0be56e379','6719eacc-6217-42b0-afe1-42a5b3da40f4','ba9a051a-8644-4a82-91fe-c55e8955329a','b892eed0-7e7d-420e-964f-6847013c43f9','b5359bd4-abcd-43f9-80cd-e933c19352d9'];
+/* ranqueado: o prédio da Legião do Mal abre com LODBuildingActivated; o comunicador libera o online com EnteredLegionOfDoom */
+const LOD_TRIG=['LODBuildingActivated','EnteredLegionOfDoom'];
 const TUT_ACC=["AccessoryTowerEquip","AccessoryPreBattle","AccessoryBattleUsage","AccessoryBattle100Percent"];
 const TUT_ACC_STEP=["Accessory Tower Equip","Accessory PreBattle Equip and Usage","Accessory Battle How to Charge","Accessory Battle Use At 100%"];
 /* ===== save do TT2 ===== */
@@ -393,9 +397,11 @@ class Save{
   const str={k:'str',oid:this.gnid(),txt:key};this.G.objs[str.oid]=str;
   const n={T:'C',oid:this.gnid(),mid:d.oid,meta:d.meta,values:[str,v],rt:1};this.G.objs[n.oid]=n;this.G.top.splice(this.G.top.length-1,0,n);
   const items=arr.items.filter(x=>x.k!=='nullm');items.push({k:'ref',ref:n.oid});arr.items=items;arr.lens=[items.length]}
- triggers(){const L=this.P.d(g(this.pd,'triggers')),a=this.P.d(g(L,'_items')),out=[];
+ triggers(){return this.strs('triggers')}
+ strs(f){const L=this.P.d(g(this.pd,f)),a=this.P.d(g(L,'_items')),out=[];
   for(const x of a.items){if(x.k==='nullm')for(let j=0;j<x.n;j++)out.push(null);else out.push(this.P.d(x).txt)}return out.slice(0,g(L,'_size'))}
- addTriggers(names){const have=new Set(this.triggers()),L=this.P.d(g(this.pd,'triggers')),a=this.P.d(g(L,'_items'));
+ addTriggers(names){return this.addStrs('triggers',names)}
+ addStrs(f,names){const have=new Set(this.strs(f)),L=this.P.d(g(this.pd,f)),a=this.P.d(g(L,'_items'));
   const items=[];let c=0;for(const x of a.items){if(x.k==='nullm')continue;if(c<g(L,'_size'))items.push(x);c++}
   let added=0;for(const t of names)if(!have.has(t)){const r={k:'str',oid:this.nid(),txt:t};this.P.objs[r.oid]=r;items.push(r);have.add(t);added++}
   if(!added)return 0;const n=items.length,cap=Math.max(4,2**Math.ceil(Math.log2(n))),pad=cap-n;
@@ -634,6 +640,12 @@ function renderJog(){const p=S.pd,sk=S.kvStr('GAME_SKIN_NAME');
  <label>Moedas arco-íris<input type="number" id="j_rain" value="${g(p,'rainbowCurrency')}"></label>
  <label>Dia no jogo<input type="number" id="j_day" value="${g(p,'currentDay')}"></label></div>
  <p class="note">Mudanças nesta aba valem na hora. O nome que aparece no online fica na aba Online.</p></div>
+ <div class="panel"><h2>Bueiros</h2><p class="note">${S.strs('unlockedTunnels').filter(t=>TUNNELS.includes(t)).length} de ${TUNNELS.length} bueiros abertos.</p>
+ <button id="j_tun" style="background:var(--pink);color:#fff;width:100%">Abrir todos os bueiros</button>
+ <p class="note">Abre os bueiros de Jump City, Gotham e Metrópolis de uma vez, sem precisar achar um por um.</p></div>
+ <div class="panel"><h2>Ranqueado</h2><p class="note">${LOD_TRIG.every(t=>S.triggers().includes(t))?'O ranqueado já está liberado.':'O ranqueado ainda está bloqueado.'}</p>
+ <button id="j_lod" style="background:var(--pink);color:#fff;width:100%">Liberar o ranqueado</button>
+ <p class="note">Abre o prédio da Legião do Mal e libera o online no comunicador, sem precisar voltar para Jump City e ver a chegada da Legião.</p></div>
  <div class="panel"><h2>Tutoriais</h2><p class="note">${S.tutDone()} de ${TUT_OLD.length+TUT_NEW.length} tutoriais já marcados como feitos.</p>
  <button id="j_tut" style="background:var(--pink);color:#fff;width:100%">Pular todos os tutoriais</button>
  <p class="note">Marca como feitos todos os tutoriais do jogo (batalha, loja, mapa, comunicador, melhorias, chips, habilidades e acessórios), do mesmo jeito que o botão escondido "Complete All Tutorials" do próprio jogo. Não mexe em missões nem em bonecos.</p></div>
@@ -644,7 +656,9 @@ function renderJog(){const p=S.pd,sk=S.kvStr('GAME_SKIN_NAME');
 $('pJog').oninput=e=>{const p=S.pd,v=e.target.value;
  if(e.target.id==='j_name')S.P.d(g(p,'name')).txt=v;
  if(e.target.id==='j_coin')st(p,'currency',+v|0);if(e.target.id==='j_rain')st(p,'rainbowCurrency',+v|0);if(e.target.id==='j_day')st(p,'currentDay',+v|0)};
-$('pJog').onclick=e=>{if(e.target.id==='j_tut'){S.skipTutorials();say('Tutoriais pulados. Baixe o save para levar ao jogo.');renderJog();return}
+$('pJog').onclick=e=>{if(e.target.id==='j_tun'){S.addStrs('unlockedTunnels',TUNNELS);say('Bueiros abertos. Baixe o save para levar ao jogo.');renderJog();return}
+ if(e.target.id==='j_lod'){S.addTriggers(LOD_TRIG);say('Ranqueado liberado. Baixe o save para levar ao jogo.');renderJog();return}
+ if(e.target.id==='j_tut'){S.skipTutorials();say('Tutoriais pulados. Baixe o save para levar ao jogo.');renderJog();return}
  const b=e.target.closest('[data-sk]');if(!b)return;const k=b.dataset.sk,sk=S.kvStr('GAME_SKIN_NAME');sk.txt=k;
  mDraft=null;if($('tcFix').checked){const done=new Set(S.doneMissions());for(const[t,us]of Object.entries(TC))us.forEach(u=>t===k?done.delete(u):done.add(u));S.setDone([...done])}
  say('Titã inicial: '+SKN[k]);renderJog()};
@@ -780,6 +794,14 @@ const UI_L=[
 ['Moedas','Coins','Monedas'],['Moedas arco-íris','Rainbow coins','Monedas arcoíris'],['Dia no jogo','In-game day','Día en el juego'],
 ['Mudanças nesta aba valem na hora. O nome que aparece no online fica na aba Online.','Changes on this tab apply right away. The name shown online is on the Online tab.','Los cambios en esta pestaña se aplican al instante. El nombre que sale en línea está en la pestaña En línea.'],
 ['Tutoriais','Tutorials','Tutoriales'],
+['Bueiros','Manholes','Alcantarillas'],['{n} de {n} bueiros abertos.','{n} of {n} manholes open.','{n} de {n} alcantarillas abiertas.'],
+['Abrir todos os bueiros','Open all manholes','Abrir todas las alcantarillas'],
+['Abre os bueiros de Jump City, Gotham e Metrópolis de uma vez, sem precisar achar um por um.','Opens the manholes in Jump City, Gotham and Metropolis at once, no need to find them one by one.','Abre las alcantarillas de Jump City, Gotham y Metrópolis de una vez, sin tener que encontrarlas una por una.'],
+['O ranqueado já está liberado.','Ranked is already unlocked.','La clasificatoria ya está desbloqueada.'],['O ranqueado ainda está bloqueado.','Ranked is still locked.','La clasificatoria todavía está bloqueada.'],
+['Liberar o ranqueado','Unlock ranked','Desbloquear la clasificatoria'],
+['Abre o prédio da Legião do Mal e libera o online no comunicador, sem precisar voltar para Jump City e ver a chegada da Legião.','Opens the Legion of Doom building and unlocks online in the communicator, without going back to Jump City to watch the Legion arrive.','Abre el edificio de la Legión del Mal y desbloquea el modo en línea en el comunicador, sin volver a Jump City para ver la llegada de la Legión.'],
+['Bueiros abertos. Baixe o save para levar ao jogo.','Manholes opened. Download the save to take it to the game.','Alcantarillas abiertas. Descarga la partida para llevarla al juego.'],
+['Ranqueado liberado. Baixe o save para levar ao jogo.','Ranked unlocked. Download the save to take it to the game.','Clasificatoria desbloqueada. Descarga la partida para llevarla al juego.'],
 ['{n} de {n} tutoriais já marcados como feitos.','{n} of {n} tutorials already marked as done.','{n} de {n} tutoriales ya marcados como hechos.'],
 ['Pular todos os tutoriais','Skip all tutorials','Saltar todos los tutoriales'],
 ['Marca como feitos todos os tutoriais do jogo (batalha, loja, mapa, comunicador, melhorias, chips, habilidades e acessórios), do mesmo jeito que o botão escondido "Complete All Tutorials" do próprio jogo. Não mexe em missões nem em bonecos.','Marks every tutorial in the game as done (battle, shop, map, communicator, upgrades, chips, abilities and accessories), the same way as the game\'s own hidden "Complete All Tutorials" button. Doesn\'t touch missions or figures.','Marca como hechos todos los tutoriales del juego (batalla, tienda, mapa, comunicador, mejoras, chips, habilidades y accesorios), igual que el botón oculto "Complete All Tutorials" del propio juego. No toca misiones ni figuras.'],
