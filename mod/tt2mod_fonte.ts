@@ -1,13 +1,14 @@
 import "frida-il2cpp-bridge";
 declare const console: { log(...a: any[]): void };
 
-/* ===== TT2 mod: Flash (v3) =====
+/* ===== TT2 mod: Flash (v4) =====
    2 deslizes rápidos na mesma direção = liga o modo Flash (bem mais rápido).
    Com ele ligado, cada deslize continua no modo rápido, para qualquer lado.
    Tocar na tela (andar por toque) volta para a velocidade normal. */
 
 const CFG = {
-    janelaMs: 450,      // tempo máximo entre os 2 deslizes
+    janelaMs: 600,      // tempo máximo entre os 2 deslizes
+    mesmoDeslizeMs: 80, // o jogo chama Move 2 vezes por deslize (~1 ms): conta como um só
     tolAngulo: 40,      // graus de tolerância para "mesma direção"
     velocidade: 5.25,   // multiplicador no modo Flash (3,5 da v1 + 50%)
 };
@@ -31,8 +32,8 @@ function count(col: any): number {
 }
 
 Il2Cpp.perform(() => {
-    try { logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v3 carregado. Unity", Il2Cpp.unityVersion);
+    try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
+    log("===== mod Flash v4 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -77,18 +78,33 @@ Il2Cpp.perform(() => {
         log("Flash desligado: " + motivo);
     }
 
+    let ultimaChamada = 0;
+    function estado(ch: Il2Cpp.Object) {
+        try {
+            const mv = ch.method<boolean>("get_IsMoving").invoke();
+            const t = ch.field("moveTween").value as Il2Cpp.Object;
+            const ts = t && !t.isNull() ? t.field<number>("timeScale").value.toFixed(2) : "-";
+            return `movendo=${mv} vel=${ch.field<number>("moveSpeed").value.toFixed(2)} base=${ch.field<number>("baseMoveSpeed").value.toFixed(2)} tween.ts=${ts}`;
+        } catch (e) { return "estado? " + e; }
+    }
     CityCharacter.method("Move").implementation = function (this: Il2Cpp.Object, ang: number, doDeslize: boolean) {
         if (doDeslize) {
             const agora = Date.now();
-            if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
-                try { ligar(this); } catch (e) { log("ligar erro", e); }
-            } else if (flashOn) {
-                // o jogo pode ter voltado a velocidade sozinho (ex.: fim de boost): garante o modo rápido
-                try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) this.field("moveSpeed").value = alvo; } catch (e) { }
+            const novoDeslize = agora - ultimaChamada > CFG.mesmoDeslizeMs;
+            ultimaChamada = agora;
+            if (novoDeslize) {
+                log(`deslize ang ${ang.toFixed(0)} (desde o anterior ${agora - ultimo} ms) flash=${flashOn} ${estado(this)}`);
+                if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
+                    try { ligar(this); log("depois de ligar: " + estado(this)); } catch (e) { log("ligar erro", e); }
+                } else if (flashOn) {
+                    try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) { this.field("moveSpeed").value = alvo; log("velocidade reposta"); } } catch (e) { log("repor erro", e); }
+                }
+                ultimo = agora; ultimoAng = ang;
             }
-            ultimo = agora; ultimoAng = ang;
         }
-        return this.method("Move").invoke(ang, doDeslize);
+        const r = this.method("Move").invoke(ang, doDeslize);
+        if (flashOn && doDeslize) acelerarTweens(this, CFG.velocidade);
+        return r;
     };
 
     // andar por toque = volta ao normal

@@ -3461,8 +3461,10 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
 
   // src/index.ts
   var CFG = {
-    janelaMs: 450,
+    janelaMs: 600,
     // tempo máximo entre os 2 deslizes
+    mesmoDeslizeMs: 80,
+    // o jogo chama Move 2 vezes por deslize (~1 ms): conta como um só
     tolAngulo: 40,
     // graus de tolerância para "mesma direção"
     velocidade: 5.25
@@ -3486,10 +3488,10 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
   }
   Il2Cpp.perform(() => {
     try {
-      logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a");
+      logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod Flash v3 carregado. Unity", Il2Cpp.unityVersion);
+    log("===== mod Flash v4 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3544,26 +3546,49 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       }
       log("Flash desligado: " + motivo);
     }
+    let ultimaChamada = 0;
+    function estado(ch) {
+      try {
+        const mv = ch.method("get_IsMoving").invoke();
+        const t = ch.field("moveTween").value;
+        const ts = t && !t.isNull() ? t.field("timeScale").value.toFixed(2) : "-";
+        return `movendo=${mv} vel=${ch.field("moveSpeed").value.toFixed(2)} base=${ch.field("baseMoveSpeed").value.toFixed(2)} tween.ts=${ts}`;
+      } catch (e) {
+        return "estado? " + e;
+      }
+    }
     CityCharacter.method("Move").implementation = function(ang, doDeslize) {
       if (doDeslize) {
         const agora = Date.now();
-        if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
-          try {
-            ligar(this);
-          } catch (e) {
-            log("ligar erro", e);
+        const novoDeslize = agora - ultimaChamada > CFG.mesmoDeslizeMs;
+        ultimaChamada = agora;
+        if (novoDeslize) {
+          log(`deslize ang ${ang.toFixed(0)} (desde o anterior ${agora - ultimo} ms) flash=${flashOn} ${estado(this)}`);
+          if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
+            try {
+              ligar(this);
+              log("depois de ligar: " + estado(this));
+            } catch (e) {
+              log("ligar erro", e);
+            }
+          } else if (flashOn) {
+            try {
+              const alvo = velNormal * CFG.velocidade;
+              if (Math.abs(this.field("moveSpeed").value - alvo) > 0.01) {
+                this.field("moveSpeed").value = alvo;
+                log("velocidade reposta");
+              }
+            } catch (e) {
+              log("repor erro", e);
+            }
           }
-        } else if (flashOn) {
-          try {
-            const alvo = velNormal * CFG.velocidade;
-            if (Math.abs(this.field("moveSpeed").value - alvo) > 0.01) this.field("moveSpeed").value = alvo;
-          } catch (e) {
-          }
+          ultimo = agora;
+          ultimoAng = ang;
         }
-        ultimo = agora;
-        ultimoAng = ang;
       }
-      return this.method("Move").invoke(ang, doDeslize);
+      const r = this.method("Move").invoke(ang, doDeslize);
+      if (flashOn && doDeslize) acelerarTweens(this, CFG.velocidade);
+      return r;
     };
     const tocou = (m) => {
       if (Date.now() - ultimo > 350) desligar(m);
