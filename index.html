@@ -301,6 +301,10 @@ const TUT_ACC_STEP=["Accessory Tower Equip","Accessory PreBattle Equip and Usage
 /* ===== save do TT2 ===== */
 const b64d=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const b64e=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+/* formato das classes, para saves novos que ainda não têm nenhum objeto delas (tirado de um save do jogo) */
+const L32='System.Collections.Generic.List`1[[System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089]]';
+const CLS={CharacterData:[['uid','level','xp','shinyPoints','shinyRank','repaintColorID','hitPoints','attack','speed','luck','dodge','isViewed','isFavorite','abilityUIDs','characterUID','lastRewardLevel','selectedRewards','earnedRewards','repaintColorsUnlocked','hitPointsTier','attackTier','speedTier','luckTier','dodgeTier','modChipUnlocked','modChipUID'],[0,0,0,0,0,0,0,0,0,0,0,0,0,3,0,0,3,3,3,0,0,0,0,0,0,0],[8,8,8,8,8,8,8,8,8,8,8,1,1,L32,8,8,L32,L32,L32,8,8,8,8,8,1,8]],
+ MissionCompletedData:[['uid','dayCompleted','jumpCityDayCompleted','gothamDayCompleted','metropolisDayCompleted'],[0,0,0,0,0],[8,8,8,8,8]]};
 class Save{
  constructor(u){this.G=new Doc(u);
   this.kv=this.G.byClass('SerializedStringData').find(o=>this.G.d(g(o,'key')).txt==='PlayerData');
@@ -331,14 +335,14 @@ class Save{
    o={T:'C',oid:this.nid(),mid:null,meta,values,rt:5};this.P.meta[o.oid]=meta}
   this.P.objs[o.oid]=o;this.top(o);return o}
  newStr(t){const r={k:'str',oid:this.nid(),txt:t};this.P.objs[r.oid]=r;return r}
- newIntList(){const t=this.P.d(g(this.chars()[0],'abilityUIDs'));let e=this.P.d(g(t,'_items'));
+ newIntList(){const t=this.P.d(g(this.pd,'charactersAcquired'));let e=this.P.d(g(t,'_items'));
   if(e.k!=='arrp'||e.items.length){e={k:'arrp',oid:this.nid(),pt:8,items:[]};this.P.objs[e.oid]=e;this.top(e)}
   const L={T:'C',oid:this.nid(),mid:t.rt===1?t.mid:t.oid,meta:t.meta,values:[{k:'ref',ref:e.oid},0,0],rt:1};
   this.P.objs[L.oid]=L;this.top(L);return L}
- addFig(cu){const t=this.chars()[0],mid=t.rt===1?t.mid:t.oid,uid=g(this.pd,'nextPlayerCharacterUID');st(this.pd,'nextPlayerCharacterUID',uid+1);
+ addFig(cu){const uid=g(this.pd,'nextPlayerCharacterUID');st(this.pd,'nextPlayerCharacterUID',uid+1);
   const D={uid,level:1,xp:XP(1),shinyPoints:0,shinyRank:0,repaintColorID:0,hitPoints:-1,attack:-1,speed:-1,luck:-1,dodge:-1,isViewed:false,isFavorite:false,characterUID:cu,lastRewardLevel:1,hitPointsTier:0,attackTier:0,speedTier:0,luckTier:0,dodgeTier:0,modChipUnlocked:false,modChipUID:-1};
-  const c={T:'C',oid:this.nid(),mid,meta:t.meta,values:t.meta.names.map((n,j)=>n in D?D[n]:t.values[j]),rt:1};
-  this.P.objs[c.oid]=c;this.top(c);
+  const ex=this.P.byClass('CharacterData'),nm=((ex.find(x=>x.rt!==1)||ex[0])||{meta:{names:CLS.CharacterData[0]}}).meta.names;
+  const c=this.newObj('CharacterData',nm.map(n=>n in D?D[n]:null),...CLS.CharacterData);
   for(const f of['abilityUIDs','selectedRewards','earnedRewards','repaintColorsUnlocked'])st(c,f,{k:'ref',ref:this.newIntList().oid});
   const L=this.P.d(g(this.pd,'characters')),a=this.P.d(g(L,'_items')),refs=a.items.filter(x=>x.k!=='nullm').slice(0,g(L,'_size'));
   refs.push({k:'ref',ref:c.oid});const cap=Math.max(4,2**Math.ceil(Math.log2(refs.length))),pad=cap-refs.length;
@@ -358,7 +362,7 @@ class Save{
   st(c,'xp',level>old?Math.max(g(c,'xp'),XP(level)):level<old?XP(level):g(c,'xp'))}
  setMissions(uids){const main=new Set(MAIN.map(m=>m[0])),{refs}=this.clsList('completedMissions'),day=g(this.pd,'currentDay');
   const keep=refs.filter(r=>!main.has(g(this.P.d(r),'uid'))||uids.includes(g(this.P.d(r),'uid'))),have=new Set(keep.map(r=>g(this.P.d(r),'uid')));
-  for(const u of uids)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0]).oid});
+  for(const u of uids)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0],...CLS.MissionCompletedData).oid});
   this.setClsList('completedMissions',keep);
   const act=this.clsList('activeMissions').refs;this.setClsList('activeMissions',act.filter(r=>!uids.includes(g(this.P.d(r),'uid'))))}
  doneMissions(){return this.clsList('completedMissions').refs.map(r=>g(this.P.d(r),'uid'))}
@@ -376,7 +380,7 @@ class Save{
   this.setClsList('inventory',keep)}
  setDone(uids){const want=new Set(uids),{refs}=this.clsList('completedMissions'),day=g(this.pd,'currentDay');
   const keep=refs.filter(r=>want.has(g(this.P.d(r),'uid'))),have=new Set(keep.map(r=>g(this.P.d(r),'uid')));
-  for(const u of want)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0]).oid});
+  for(const u of want)if(!have.has(u))keep.push({k:'ref',ref:this.newObj('MissionCompletedData',[u,day,0,0,0],...CLS.MissionCompletedData).oid});
   this.setClsList('completedMissions',keep);
   this.setClsList('activeMissions',this.clsList('activeMissions').refs.filter(r=>!want.has(g(this.P.d(r),'uid'))))}
  activeMissions(){return this.clsList('activeMissions').refs.map(r=>g(this.P.d(r),'uid'))}
