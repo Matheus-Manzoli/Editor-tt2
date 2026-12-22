@@ -1,15 +1,15 @@
 import "frida-il2cpp-bridge";
 declare const console: { log(...a: any[]): void };
 
-/* ===== TT2 mod: Flash (v1) =====
-   2 deslizes rápidos na mesma direção = dispara até a próxima esquina;
-   3 = até a segunda esquina; 4 = até a terceira...  (velocidade alta + rastro) */
+/* ===== TT2 mod: Flash (v2) =====
+   2 deslizes rápidos na mesma direção = liga o modo Flash (bem mais rápido).
+   Com ele ligado, cada deslize continua no modo rápido, para qualquer lado.
+   Tocar na tela (andar por toque) volta para a velocidade normal. */
 
 const CFG = {
-    janelaMs: 450,      // tempo máximo entre deslizes para contar como sequência
+    janelaMs: 450,      // tempo máximo entre os 2 deslizes
     tolAngulo: 40,      // graus de tolerância para "mesma direção"
-    tolNo: 50,          // tolerância ao procurar a rua naquela direção
-    velocidade: 3.5,    // multiplicador de velocidade no Flash
+    velocidade: 5.25,   // multiplicador no modo Flash (3,5 da v1 + 50%)
 };
 
 let logFile: File | null = null;
@@ -32,27 +32,14 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod carregado. Unity", Il2Cpp.unityVersion, "dados:", Il2Cpp.application.dataPath);
+    log("===== mod Flash v2 carregado. Unity", Il2Cpp.unityVersion);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
+    const CityController = img.class("CityController");
 
-    let ultimo = 0, seq = 0, ultimoAng = 0, correndo = false, velNormal = 0;
-    let rastro: Il2Cpp.Object | null = null;
-
-    function passo(no: Il2Cpp.Object, ang: number): { no: Il2Cpp.Object, ang: number } | null {
-        const idx = no.method<number>("GetIndexOfConnectedNodeAtAngle").invoke(ang, CFG.tolNo);
-        if (idx < 0) return null;
-        const nos = no.field("connectedNodes").value;
-        const angs = no.field("angles").value;
-        const prox = getAt(nos, idx) as Il2Cpp.Object;
-        const a = Number(getAt(angs, idx));
-        return { no: prox, ang: isNaN(a) ? ang : a };
-    }
-    function esquina(no: Il2Cpp.Object): boolean {
-        try { return count(no.field("connectedNodes").value) >= 3; } catch (e) { return false; }
-    }
-    function nome(o: Il2Cpp.Object) { try { return o.method<Il2Cpp.String>("get_name").invoke().content; } catch (e) { return "?"; } }
+    let ultimo = 0, ultimoAng = 0, flashOn = false, velNormal = 0;
+    let rastro: Il2Cpp.Object | null = null, chAtual: Il2Cpp.Object | null = null;
 
     function setRastro(ch: Il2Cpp.Object, ligado: boolean) {
         try {
@@ -64,52 +51,51 @@ Il2Cpp.perform(() => {
             else rastro.method<Il2Cpp.Object>("get_gameObject").invoke().method("SetActive").invoke(ligado);
         } catch (e) { log("rastro erro", e); }
     }
-
-    function flash(ch: Il2Cpp.Object, ang: number, esquinas: number): boolean {
-        const ini = ch.method<Il2Cpp.Object>("get_CurrentNode").invoke();
-        if (!ini || ini.isNull()) { log("sem nó atual"); return false; }
-        let no = ini, a = ang, achadas = 0, passos = 0;
-        while (passos < 200) {
-            const p = passo(no, a);
-            if (!p) break;
-            no = p.no; a = p.ang; passos++;
-            let parar = false;
-            try { parar = !!no.field("forceStop").value; } catch (e) { }
-            if (esquina(no)) { achadas++; if (achadas >= esquinas) break; }
-            if (parar) break;
-        }
-        log(`flash: ângulo ${ang.toFixed(0)} esquinas pedidas ${esquinas} achadas ${achadas} passos ${passos} de ${nome(ini)} até ${nome(no)}`);
-        if (passos === 0) return false;
-        if (!correndo) velNormal = ch.field<number>("moveSpeed").value;
-        correndo = true;
+    function ligar(ch: Il2Cpp.Object) {
+        if (flashOn && chAtual && chAtual.equals(ch)) return;
+        velNormal = ch.field<number>("baseMoveSpeed").value || ch.field<number>("moveSpeed").value;
+        flashOn = true; chAtual = ch;
         ch.method("SetMoveSpeed").invoke(velNormal * CFG.velocidade);
         setRastro(ch, true);
-        ch.method("MoveToNode").invoke(no);
-        return true;
+        log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
+    }
+    function desligar(motivo: string) {
+        if (!flashOn) return;
+        flashOn = false;
+        try { if (chAtual) { chAtual.method("SetMoveSpeed").invoke(velNormal); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
+        log("Flash desligado: " + motivo);
     }
 
     CityCharacter.method("Move").implementation = function (this: Il2Cpp.Object, ang: number, doDeslize: boolean) {
-        const agora = Date.now();
         if (doDeslize) {
-            if (agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) seq++; else seq = 1;
-            ultimo = agora; ultimoAng = ang;
-            log(`deslize ${seq} ângulo ${ang.toFixed(1)}`);
-            if (seq >= 2) {
-                try { if (flash(this, ang, seq - 1)) return; } catch (e) { log("flash erro", e); }
+            const agora = Date.now();
+            if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
+                try { ligar(this); } catch (e) { log("ligar erro", e); }
+            } else if (flashOn) {
+                // o jogo pode ter voltado a velocidade sozinho (ex.: fim de boost): garante o modo rápido
+                try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) this.method("SetMoveSpeed").invoke(alvo); } catch (e) { }
             }
+            ultimo = agora; ultimoAng = ang;
         }
         return this.method("Move").invoke(ang, doDeslize);
     };
 
-    CityCharacter.method("OnMoveComplete").implementation = function (this: Il2Cpp.Object) {
-        if (correndo) {
-            correndo = false;
-            try { this.method("SetMoveSpeed").invoke(velNormal); } catch (e) { log("vel erro", e); }
-            setRastro(this, false);
-            log("flash terminou");
-        }
-        return this.method("OnMoveComplete").invoke();
+    // andar por toque = volta ao normal
+    // (ignora toques logo depois de um deslize, caso o jogo conte o fim do deslize como toque)
+    const tocou = (m: string) => { if (Date.now() - ultimo > 350) desligar(m); };
+    CityCharacter.method("MoveToTappedPoint").implementation = function (this: Il2Cpp.Object, p: any) {
+        tocou("toque para andar");
+        return this.method("MoveToTappedPoint").invoke(p);
+    };
+    CityController.method("HandleSingleTap").implementation = function (this: Il2Cpp.Object, p: any) {
+        tocou("toque na tela");
+        return this.method("HandleSingleTap").invoke(p);
+    };
+    // personagem novo (troca de cena) começa no normal
+    CityCharacter.method("Start").implementation = function (this: Il2Cpp.Object) {
+        flashOn = false; rastro = null; chAtual = null;
+        return this.method("Start").invoke();
     };
 
-    log("ganchos prontos: Move, OnMoveComplete");
+    log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
 });

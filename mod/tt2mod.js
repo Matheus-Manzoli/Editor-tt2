@@ -3462,13 +3462,11 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
   // src/index.ts
   var CFG = {
     janelaMs: 450,
-    // tempo máximo entre deslizes para contar como sequência
+    // tempo máximo entre os 2 deslizes
     tolAngulo: 40,
     // graus de tolerância para "mesma direção"
-    tolNo: 50,
-    // tolerância ao procurar a rua naquela direção
-    velocidade: 3.5
-    // multiplicador de velocidade no Flash
+    velocidade: 5.25
+    // multiplicador no modo Flash (3,5 da v1 + 50%)
   };
   var logFile = null;
   function log(...a) {
@@ -3486,47 +3484,17 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     const d = Math.abs(((a - b) % 360 + 540) % 360 - 180);
     return d;
   }
-  function getAt(col, i) {
-    if (col instanceof Il2Cpp.Array) return col.get(i);
-    return col.method("get_Item").invoke(i);
-  }
-  function count(col) {
-    if (col instanceof Il2Cpp.Array) return col.length;
-    return col.method("get_Count").invoke();
-  }
   Il2Cpp.perform(() => {
     try {
       logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod carregado. Unity", Il2Cpp.unityVersion, "dados:", Il2Cpp.application.dataPath);
+    log("===== mod Flash v2 carregado. Unity", Il2Cpp.unityVersion);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
-    let ultimo = 0, seq = 0, ultimoAng = 0, correndo = false, velNormal = 0;
-    let rastro = null;
-    function passo(no, ang) {
-      const idx = no.method("GetIndexOfConnectedNodeAtAngle").invoke(ang, CFG.tolNo);
-      if (idx < 0) return null;
-      const nos = no.field("connectedNodes").value;
-      const angs = no.field("angles").value;
-      const prox = getAt(nos, idx);
-      const a = Number(getAt(angs, idx));
-      return { no: prox, ang: isNaN(a) ? ang : a };
-    }
-    function esquina(no) {
-      try {
-        return count(no.field("connectedNodes").value) >= 3;
-      } catch (e) {
-        return false;
-      }
-    }
-    function nome(o) {
-      try {
-        return o.method("get_name").invoke().content;
-      } catch (e) {
-        return "?";
-      }
-    }
+    const CityController = img.class("CityController");
+    let ultimo = 0, ultimoAng = 0, flashOn = false, velNormal = 0;
+    let rastro = null, chAtual = null;
     function setRastro(ch, ligado) {
       try {
         if (!rastro) {
@@ -3542,70 +3510,66 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         log("rastro erro", e);
       }
     }
-    function flash(ch, ang, esquinas) {
-      const ini = ch.method("get_CurrentNode").invoke();
-      if (!ini || ini.isNull()) {
-        log("sem n\xF3 atual");
-        return false;
-      }
-      let no = ini, a = ang, achadas = 0, passos = 0;
-      while (passos < 200) {
-        const p = passo(no, a);
-        if (!p) break;
-        no = p.no;
-        a = p.ang;
-        passos++;
-        let parar = false;
-        try {
-          parar = !!no.field("forceStop").value;
-        } catch (e) {
-        }
-        if (esquina(no)) {
-          achadas++;
-          if (achadas >= esquinas) break;
-        }
-        if (parar) break;
-      }
-      log(`flash: \xE2ngulo ${ang.toFixed(0)} esquinas pedidas ${esquinas} achadas ${achadas} passos ${passos} de ${nome(ini)} at\xE9 ${nome(no)}`);
-      if (passos === 0) return false;
-      if (!correndo) velNormal = ch.field("moveSpeed").value;
-      correndo = true;
+    function ligar(ch) {
+      if (flashOn && chAtual && chAtual.equals(ch)) return;
+      velNormal = ch.field("baseMoveSpeed").value || ch.field("moveSpeed").value;
+      flashOn = true;
+      chAtual = ch;
       ch.method("SetMoveSpeed").invoke(velNormal * CFG.velocidade);
       setRastro(ch, true);
-      ch.method("MoveToNode").invoke(no);
-      return true;
+      log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
+    }
+    function desligar(motivo) {
+      if (!flashOn) return;
+      flashOn = false;
+      try {
+        if (chAtual) {
+          chAtual.method("SetMoveSpeed").invoke(velNormal);
+          setRastro(chAtual, false);
+        }
+      } catch (e) {
+        log("desligar erro", e);
+      }
+      log("Flash desligado: " + motivo);
     }
     CityCharacter.method("Move").implementation = function(ang, doDeslize) {
-      const agora = Date.now();
       if (doDeslize) {
-        if (agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) seq++;
-        else seq = 1;
-        ultimo = agora;
-        ultimoAng = ang;
-        log(`deslize ${seq} \xE2ngulo ${ang.toFixed(1)}`);
-        if (seq >= 2) {
+        const agora = Date.now();
+        if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
           try {
-            if (flash(this, ang, seq - 1)) return;
+            ligar(this);
           } catch (e) {
-            log("flash erro", e);
+            log("ligar erro", e);
+          }
+        } else if (flashOn) {
+          try {
+            const alvo = velNormal * CFG.velocidade;
+            if (Math.abs(this.field("moveSpeed").value - alvo) > 0.01) this.method("SetMoveSpeed").invoke(alvo);
+          } catch (e) {
           }
         }
+        ultimo = agora;
+        ultimoAng = ang;
       }
       return this.method("Move").invoke(ang, doDeslize);
     };
-    CityCharacter.method("OnMoveComplete").implementation = function() {
-      if (correndo) {
-        correndo = false;
-        try {
-          this.method("SetMoveSpeed").invoke(velNormal);
-        } catch (e) {
-          log("vel erro", e);
-        }
-        setRastro(this, false);
-        log("flash terminou");
-      }
-      return this.method("OnMoveComplete").invoke();
+    const tocou = (m) => {
+      if (Date.now() - ultimo > 350) desligar(m);
     };
-    log("ganchos prontos: Move, OnMoveComplete");
+    CityCharacter.method("MoveToTappedPoint").implementation = function(p) {
+      tocou("toque para andar");
+      return this.method("MoveToTappedPoint").invoke(p);
+    };
+    CityController.method("HandleSingleTap").implementation = function(p) {
+      tocou("toque na tela");
+      return this.method("HandleSingleTap").invoke(p);
+    };
+    CityCharacter.method("Start").implementation = function() {
+      flashOn = false;
+      rastro = null;
+      chAtual = null;
+      return this.method("Start").invoke();
+    };
+    log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
   });
 })();
