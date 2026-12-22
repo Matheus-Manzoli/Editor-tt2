@@ -3489,7 +3489,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod Flash v2 carregado. Unity", Il2Cpp.unityVersion);
+    log("===== mod Flash v3 carregado. Unity", Il2Cpp.unityVersion);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3510,12 +3510,23 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         log("rastro erro", e);
       }
     }
+    function acelerarTweens(ch, escala) {
+      for (const f of ["moveTween", "moveTween2"]) {
+        try {
+          const t = ch.field(f).value;
+          if (t && !t.isNull()) t.field("timeScale").value = escala;
+        } catch (e) {
+          log("tween", f, e);
+        }
+      }
+    }
     function ligar(ch) {
       if (flashOn && chAtual && chAtual.equals(ch)) return;
       velNormal = ch.field("baseMoveSpeed").value || ch.field("moveSpeed").value;
       flashOn = true;
       chAtual = ch;
-      ch.method("SetMoveSpeed").invoke(velNormal * CFG.velocidade);
+      ch.field("moveSpeed").value = velNormal * CFG.velocidade;
+      acelerarTweens(ch, CFG.velocidade);
       setRastro(ch, true);
       log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
     }
@@ -3524,7 +3535,8 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       flashOn = false;
       try {
         if (chAtual) {
-          chAtual.method("SetMoveSpeed").invoke(velNormal);
+          chAtual.field("moveSpeed").value = velNormal;
+          acelerarTweens(chAtual, 1);
           setRastro(chAtual, false);
         }
       } catch (e) {
@@ -3544,7 +3556,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         } else if (flashOn) {
           try {
             const alvo = velNormal * CFG.velocidade;
-            if (Math.abs(this.field("moveSpeed").value - alvo) > 0.01) this.method("SetMoveSpeed").invoke(alvo);
+            if (Math.abs(this.field("moveSpeed").value - alvo) > 0.01) this.field("moveSpeed").value = alvo;
           } catch (e) {
           }
         }

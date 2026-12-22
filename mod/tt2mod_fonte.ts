@@ -1,7 +1,7 @@
 import "frida-il2cpp-bridge";
 declare const console: { log(...a: any[]): void };
 
-/* ===== TT2 mod: Flash (v2) =====
+/* ===== TT2 mod: Flash (v3) =====
    2 deslizes rápidos na mesma direção = liga o modo Flash (bem mais rápido).
    Com ele ligado, cada deslize continua no modo rápido, para qualquer lado.
    Tocar na tela (andar por toque) volta para a velocidade normal. */
@@ -32,7 +32,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File("/storage/emulated/0/Download/1tt2/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v2 carregado. Unity", Il2Cpp.unityVersion);
+    log("===== mod Flash v3 carregado. Unity", Il2Cpp.unityVersion);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -51,18 +51,29 @@ Il2Cpp.perform(() => {
             else rastro.method<Il2Cpp.Object>("get_gameObject").invoke().method("SetActive").invoke(ligado);
         } catch (e) { log("rastro erro", e); }
     }
+    // Não usa SetMoveSpeed (ele mata o movimento atual e o boneco trava): muda o campo moveSpeed,
+    // que vale para os próximos trechos, e acelera o trecho atual pelo timeScale do tween.
+    function acelerarTweens(ch: Il2Cpp.Object, escala: number) {
+        for (const f of ["moveTween", "moveTween2"]) {
+            try {
+                const t = ch.field(f).value as Il2Cpp.Object;
+                if (t && !t.isNull()) t.field("timeScale").value = escala;
+            } catch (e) { log("tween", f, e); }
+        }
+    }
     function ligar(ch: Il2Cpp.Object) {
         if (flashOn && chAtual && chAtual.equals(ch)) return;
         velNormal = ch.field<number>("baseMoveSpeed").value || ch.field<number>("moveSpeed").value;
         flashOn = true; chAtual = ch;
-        ch.method("SetMoveSpeed").invoke(velNormal * CFG.velocidade);
+        ch.field("moveSpeed").value = velNormal * CFG.velocidade;
+        acelerarTweens(ch, CFG.velocidade);
         setRastro(ch, true);
         log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
     }
     function desligar(motivo: string) {
         if (!flashOn) return;
         flashOn = false;
-        try { if (chAtual) { chAtual.method("SetMoveSpeed").invoke(velNormal); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
+        try { if (chAtual) { chAtual.field("moveSpeed").value = velNormal; acelerarTweens(chAtual, 1); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
         log("Flash desligado: " + motivo);
     }
 
@@ -73,7 +84,7 @@ Il2Cpp.perform(() => {
                 try { ligar(this); } catch (e) { log("ligar erro", e); }
             } else if (flashOn) {
                 // o jogo pode ter voltado a velocidade sozinho (ex.: fim de boost): garante o modo rápido
-                try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) this.method("SetMoveSpeed").invoke(alvo); } catch (e) { }
+                try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) this.field("moveSpeed").value = alvo; } catch (e) { }
             }
             ultimo = agora; ultimoAng = ang;
         }
