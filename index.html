@@ -445,7 +445,9 @@ function show(id){TABS.forEach(([t])=>$(t).classList.toggle('hide',t!==id));({pF
 
 /* ---------- figuras ---------- */
 const COL={hp:'#e53935',atk:'#ff8f00',spd:'#00bcd4',luck:'#00b248',dodge:'#9c27b0'};
-const PRE={pv:['Poder + Vida',['hp','atk']],vd:['Vida + Esquiva',['hp','dodge']],vl:['Vida + Sorte',['hp','luck']],eq:['Equilibrado',STATS]};
+/* Velocidade não existe no jogo: some da tela e fica sempre 0 */
+const VIS=STATS.filter(s=>s!=='spd');
+const PRE={pv:['Poder + Vida',['hp','atk']],vd:['Vida + Esquiva',['hp','dodge']],vl:['Vida + Sorte',['hp','luck']],eq:['Equilibrado',VIS]};
 const preset=(k,lv)=>{const cap=brk?Math.max(16,choices(lv)):choices(lv),t={hp:0,atk:0,spd:0,luck:0,dodge:0},ss=PRE[k][1];let i=0,n=cap,guard=0;
  while(n>0&&guard++<500){const s=ss[i++%ss.length];if(t[s]<capStat(s,lv,brk)){t[s]++;n--}else if(ss.every(x=>t[x]>=capStat(x,lv,brk)))break}return t};
 const fdef=c=>FN[g(c,'characterUID')]||[g(c,'characterUID'),'Figura '+g(c,'characterUID'),1,0,0];
@@ -476,8 +478,8 @@ function renderFigs(){
   <div class="fh">${pic('fig',f[0],56,'pt')}<div><span class="nm">${esc(f[1])}${g(c,'isFavorite')?' ♥':''}</span>
   <span class="lv"><span>Nível ${g(c,'level')} · ${CLN[CL[f[0]]??6]}</span></span>
   <span class="lv"><span style="color:#d4a000">${'★'.repeat(sr)}${'☆'.repeat(Math.max(0,3-sr))}</span>${ch>=0&&CHN[ch]?pic('chip',ch,22,'ci'):''}</span></div></div>
-  <span class="bars">${STATS.map(s=>`<i title="${SN[s]} ${t[s]}"><b style="width:${Math.min(100,t[s]/8*100)}%;background:${COL[s]}"></b></i>`).join('')}</span>
-  <span class="lv">${STATS.map(s=>`<span>${SN[s].slice(0,3)} ${t[s]}</span>`).join('')}</span></div>`}).join('')}
+  <span class="bars">${VIS.map(s=>`<i title="${SN[s]} ${t[s]}"><b style="width:${Math.min(100,t[s]/8*100)}%;background:${COL[s]}"></b></i>`).join('')}</span>
+  <span class="lv">${VIS.map(s=>`<span>${SN[s].slice(0,3)} ${t[s]}</span>`).join('')}</span></div>`}).join('')}
 $('grid').onclick=e=>{const cb=e.target.closest('[data-sel]');
  if(cb){const u=+cb.dataset.sel;cb.checked?sel.add(u):sel.delete(u);cb.closest('.fig').classList.toggle('sel',cb.checked);$('bulkBtn').textContent=`Editar selecionados (${sel.size})`;return}
  if(e.target.closest('.ck'))return;
@@ -509,9 +511,12 @@ let panel=null;
 function openPanel(fn){panel=fn;openFig=null;draft=null;$('sheet').className='r1';$('sheet').classList.remove('hide');fn()}
 
 /* edição em massa */
-let bulk={level:20,t:null,p:'pv',sr:3,chip:-2};
-$('bulkBtn').onclick=()=>{if(!sel.size){say('Marque a caixinha dos bonecos que quer editar (ou "Selecionar todos").');return}openPanel(drawBulk)};
-function statRows(t,lv,attr){return STATS.map(s=>`<div class="st"><span>${SN[s]}${SNOTE[s]?`<small style="display:block;color:var(--mut);font-size:12px;line-height:1.2">${SNOTE[s]}</small>`:''}</span><button data-${attr}="${s}" data-d="-1" aria-label="menos ${SN[s]}">−</button>
+let bulk={level:20,t:null,p:'',sr:0,chip:-2};
+const moda=a=>{const n={};let b=a[0];for(const x of a){n[x]=(n[x]||0)+1;if(n[x]>n[b])b=x}return b};
+$('bulkBtn').onclick=()=>{if(!sel.size){say('Marque a caixinha dos bonecos que quer editar (ou "Selecionar todos").');return}
+ /* começa sem nada marcado: nível e douradas = o que a maioria dos selecionados já tem, melhorias zeradas */
+ const cs=selChars();bulk={level:moda(cs.map(c=>g(c,'level'))),t:{hp:0,atk:0,spd:0,luck:0,dodge:0},p:'',sr:moda(cs.map(c=>g(c,'shinyRank'))),chip:-2};openPanel(drawBulk)};
+function statRows(t,lv,attr){return VIS.map(s=>`<div class="st"><span>${SN[s]}${SNOTE[s]?`<small style="display:block;color:var(--mut);font-size:12px;line-height:1.2">${SNOTE[s]}</small>`:''}</span><button data-${attr}="${s}" data-d="-1" aria-label="menos ${SN[s]}">−</button>
   <span class="v">${t[s]}<small>máx ${capStat(s,lv,brk)}</small></span><button data-${attr}="${s}" data-d="1" aria-label="mais ${SN[s]}">+</button>
   <span class="meter"><b style="width:${t[s]/Math.max(1,capStat(s,lv,brk))*100}%;background:${COL[s]}"></b></span></div>`).join('')}
 function ptsLine(t,lv){const cap=choices(lv),u=usedOf(t);
@@ -538,7 +543,7 @@ const BR={forte:{hp:300,atk:60,spd:100,luck:50,dodge:50},absurdo:{hp:100000000,a
 const BMAX={hp:500000000,atk:90000000,spd:10000000,luck:100000000,dodge:100000000};
 const clampB=(s,v)=>{v=parseInt(String(v).replace(/[^0-9-]/g,''));if(isNaN(v)||v<0)return -1;return Math.min(v,BMAX[s])};
 function openSheet(c){panel=null;openFig=c;const f=fdef(c);
- if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:tiersOf(c),sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
+ if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:{...tiersOf(c),spd:0},sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
  $('sheet').className='r'+f[4];$('sheet').classList.remove('hide');drawSheet()}
 function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=validT(draft.t,draft.level);
  $('sheetIn').innerHTML=`
@@ -556,7 +561,7 @@ function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=valid
   <h3>Status base (quebrado)</h3>
   <p class="note">-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima.</p>
   <div class="seg"><button data-bb="forte">Forte</button><button data-bb="absurdo">Absurdo</button><button data-bb="normal">Voltar ao normal</button><button data-bb="x10">×10 no que está</button></div>
-  <div class="row2">${STATS.map(s=>`<label>${SN[s]} <span style="font-weight:400">(máx ${BMAX[s].toLocaleString(LANG==='en'?'en-US':'pt-BR')})</span><input type="text" inputmode="numeric" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
+  <div class="row2">${VIS.map(s=>`<label>${SN[s]} <span style="font-weight:400">(máx ${BMAX[s].toLocaleString(LANG==='en'?'en-US':'pt-BR')})</span><input type="text" inputmode="numeric" id="b_${s}" value="${draft.base[s]}"></label>`).join('')}</div>
   <p class="note"><b>Limites tirados do código do jogo:</b> o Poder é multiplicado por até 4 pela barra de ação (e mais por chips e buffs); acima disso a conta passa de 2.147.483.647, estoura e o dano vira <b>1</b>. Sem buffs aguenta até ~536 milhões; o máximo aqui (90 milhões) é seguro mesmo com buffs. Vida perto de 2,1 bilhões estoura quando cura. Sorte e Esquiva: o jogo sorteia de 0 a 99, então de 100 para cima já é "sempre" (número maior é só visual). O jogo volta estes valores ao normal quando salva de novo; para usar quebrado outra vez, carregue o preset pelo mod.</p>
  </div>
  ${!brk?'<p class="note">Quer passar dos limites? Ligue o <b>Modo quebrado</b> lá em cima.</p>':''}
@@ -600,7 +605,7 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeShe
   S.applyFig(c,draft.level,{...draft.t},brk);S.setShiny(c,draft.sr);
   if(draft.chip<0||brk||chipOk(c,draft.chip))S.setChip(c,draft.chip);
   st(c,'isFavorite',$('fav').checked);
-  let cl=false;if(brk)for(const s of STATS){const raw=$('b_'+s).value,v=clampB(s,raw);if(String(v)!==String(parseInt(raw)))cl=true;st(c,BASE[s],v)}
+  let cl=false;if(brk)for(const s of VIS){const raw=$('b_'+s).value,v=clampB(s,raw);if(String(v)!==String(parseInt(raw)))cl=true;st(c,BASE[s],v)}
   draft=null;openSheet(c);
   say((b.id==='dup'?'Cópia criada com a mesma evolução.':'Boneco atualizado.')+(cl?' Alguns valores passaram do máximo seguro e foram ajustados.':''));renderFigs()}};
 $('sheet').oninput=e=>{
