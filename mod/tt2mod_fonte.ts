@@ -35,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v5.7 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.8 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -152,7 +152,7 @@ Il2Cpp.perform(() => {
     const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
     const ARENA = { musica: "nbts", cenario: "aleatorio" } as { musica: string, cenario: string };
     const ARENA_FX = { efeitos: true };
-    const CARGA = { animacao: 3, cidadeDireto: true, turbo: true };
+    const CARGA = { animacao: 3, cidadeDireto: false, turbo: true };
     try {
         const IOFile = Il2Cpp.corlib.class("System.IO.File");
         if (IOFile.method<boolean>("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
@@ -226,8 +226,8 @@ Il2Cpp.perform(() => {
     // ===== Telas de carregamento =====
     // 1) Abertura: o jogo pede a skin padrão (a do Robin); se o save já tem um Titã, usa a tela dele.
     // 2) Animação da tela mais rápida (CARGA.animacao) e carregamento com prioridade alta.
-    // 3) De uma cidade para outra: sem a tela (modo que o próprio jogo usa antes das batalhas).
-    // tt2mod_config.json: "carregamento": {"animacao": 3, "cidadeDireto": true, "turbo": true}
+    // 3) Opcional, desligado: cidade para cidade sem a tela (fica preta; modo que o próprio jogo usa antes das batalhas).
+    // tt2mod_config.json: "carregamento": {"animacao": 3, "cidadeDireto": false, "turbo": true}
     try {
         const SU = img.tryClass("SaveUtility") || Il2Cpp.domain.assembly("Assembly-CSharp-firstpass").image.class("SaveUtility");
         const temSkin = SU.method<boolean>("HasKey", 1);

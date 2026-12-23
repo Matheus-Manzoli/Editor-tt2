@@ -3871,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.7 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.8 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -4021,7 +4021,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
     const ARENA = { musica: "nbts", cenario: "aleatorio" };
     const ARENA_FX = { efeitos: true };
-    const CARGA = { animacao: 3, cidadeDireto: true, turbo: true };
+    const CARGA = { animacao: 3, cidadeDireto: false, turbo: true };
     try {
       const IOFile = Il2Cpp.corlib.class("System.IO.File");
       if (IOFile.method("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
