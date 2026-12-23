@@ -3871,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.6 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.7 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -4021,6 +4021,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
     const ARENA = { musica: "nbts", cenario: "aleatorio" };
     const ARENA_FX = { efeitos: true };
+    const CARGA = { animacao: 3, cidadeDireto: true, turbo: true };
     try {
       const IOFile = Il2Cpp.corlib.class("System.IO.File");
       if (IOFile.method("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
@@ -4030,6 +4031,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
         if (j.efeitos === false) ARENA_FX.efeitos = false;
         if (typeof j.tamanhoEfeitos === "number") FXCFG.escala = j.tamanhoEfeitos;
+        if (j.carregamento && typeof j.carregamento === "object") Object.assign(CARGA, j.carregamento);
         log2("config lida:", JSON.stringify(ARENA));
       } else log2("sem tt2mod_config.json; padr\xE3o:", JSON.stringify(ARENA));
     } catch (e) {
@@ -4102,22 +4104,71 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     try {
       const SU = img.tryClass("SaveUtility") || Il2Cpp.domain.assembly("Assembly-CSharp-firstpass").image.class("SaveUtility");
       const temSkin = SU.method("HasKey", 1);
-      const LSC = img.class("LoadingScreenCover"), LS = LSC.method("LoadScene");
-      LS.implementation = function(cena, mostrar, anterior, padrao, espera) {
-        let p = padrao;
-        try {
-          if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) {
-            p = false;
-            log2("carregamento: usando a tela do Tit\xE3 do save");
+      const LSC = img.class("LoadingScreenCover");
+      const icall = (n, r, a) => {
+        const h = Il2Cpp.exports.resolveInternalCall(Memory.allocUtf8String(n));
+        return h.isNull() ? null : new NativeFunction(h, r, a);
+      };
+      const ajustes = [["UnityEngine.Application::", "backgroundLoadingPriority", 4], ["UnityEngine.QualitySettings::", "asyncUploadTimeSlice", 12]].map(([c, n, v]) => ({ n, v, get: icall(`${c}get_${n}`, "int", []), set: icall(`${c}set_${n}`, "void", ["int"]), antes: null }));
+      const turbo = (liga) => {
+        if (!CARGA.turbo) return;
+        for (const a of ajustes) try {
+          if (!a.get || !a.set) continue;
+          if (liga) {
+            if (a.antes === null) a.antes = a.get();
+            a.set(a.v);
+          } else if (a.antes !== null) {
+            a.set(a.antes);
+            a.antes = null;
           }
+        } catch (e) {
+          log2("carregamento: turbo", a.n, e);
+        }
+      };
+      const texto = (s) => {
+        try {
+          return s && !s.isNull() ? s.content || "" : "";
+        } catch (e) {
+          return "";
+        }
+      };
+      const cidade = (n) => /^City_/i.test(n);
+      let t0 = 0, rota = "";
+      LSC.method("LoadScene").implementation = function(cena, mostrar, anterior, padrao, espera) {
+        let p = padrao, m = mostrar;
+        try {
+          if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) p = false;
+          const de = texto(LSC.method("get_prevScene").invoke()), para = texto(cena);
+          if (m && CARGA.cidadeDireto && cidade(de) && cidade(para) && (!espera || espera.isNull())) m = false;
+          t0 = Date.now();
+          rota = `${de || "?"} -> ${para}${m ? "" : " (sem tela)"}`;
+          turbo(true);
         } catch (e) {
           log2("carregamento erro", e);
         }
-        return LSC.method("LoadScene").invoke(cena, mostrar, anterior, p, espera);
+        return LSC.method("LoadScene").invoke(cena, m, anterior, p, espera);
       };
-      log2("gancho da tela de carregamento pronto");
+      LSC.method("Start").implementation = function() {
+        try {
+          const an = this.field("animator").value;
+          if (an && !an.isNull() && CARGA.animacao > 0) an.method("set_speed").invoke(CARGA.animacao);
+        } catch (e) {
+          log2("carregamento: anima\xE7\xE3o", e);
+        }
+        return this.method("Start").invoke();
+      };
+      LSC.method("OnDestroy").implementation = function() {
+        try {
+          turbo(false);
+          if (t0) log2(`carregamento: ${rota} levou ${((Date.now() - t0) / 1e3).toFixed(1)} s`);
+          t0 = 0;
+        } catch (e) {
+        }
+        return this.method("OnDestroy").invoke();
+      };
+      log2("ganchos de carregamento prontos", ajustes.map((a) => `${a.n}=${a.get ? a.get() : "?"}`).join(" "), JSON.stringify(CARGA));
     } catch (e) {
-      log2("gancho da tela de carregamento erro", e);
+      log2("ganchos de carregamento erro", e);
     }
     try {
       let fxTentou = false;

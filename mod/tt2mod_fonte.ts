@@ -35,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v5.6 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.7 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -152,6 +152,7 @@ Il2Cpp.perform(() => {
     const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
     const ARENA = { musica: "nbts", cenario: "aleatorio" } as { musica: string, cenario: string };
     const ARENA_FX = { efeitos: true };
+    const CARGA = { animacao: 3, cidadeDireto: true, turbo: true };
     try {
         const IOFile = Il2Cpp.corlib.class("System.IO.File");
         if (IOFile.method<boolean>("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
@@ -161,6 +162,7 @@ Il2Cpp.perform(() => {
             if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
             if (j.efeitos === false) ARENA_FX.efeitos = false;
             if (typeof j.tamanhoEfeitos === "number") FX.FXCFG.escala = j.tamanhoEfeitos;
+            if (j.carregamento && typeof j.carregamento === "object") Object.assign(CARGA, j.carregamento);
             log("config lida:", JSON.stringify(ARENA));
         } else log("sem tt2mod_config.json; padrão:", JSON.stringify(ARENA));
     } catch (e) { log("config erro (usando padrão)", e); }
@@ -221,19 +223,50 @@ Il2Cpp.perform(() => {
     } catch (e) { log("gancho do chip erro", e); }
 
 
-    // ===== Tela de carregamento da abertura: usa o Titã do save =====
-    // Ao abrir, o jogo pede a skin padrão (a do Robin) para todo mundo. Se o save já tem um Titã, usa a tela dele.
+    // ===== Telas de carregamento =====
+    // 1) Abertura: o jogo pede a skin padrão (a do Robin); se o save já tem um Titã, usa a tela dele.
+    // 2) Animação da tela mais rápida (CARGA.animacao) e carregamento com prioridade alta.
+    // 3) De uma cidade para outra: sem a tela (modo que o próprio jogo usa antes das batalhas).
+    // tt2mod_config.json: "carregamento": {"animacao": 3, "cidadeDireto": true, "turbo": true}
     try {
         const SU = img.tryClass("SaveUtility") || Il2Cpp.domain.assembly("Assembly-CSharp-firstpass").image.class("SaveUtility");
         const temSkin = SU.method<boolean>("HasKey", 1);
-        const LSC = img.class("LoadingScreenCover"), LS = LSC.method("LoadScene");
-        LS.implementation = function (this: any, cena: any, mostrar: boolean, anterior: any, padrao: boolean, espera: any) {
-            let p = padrao;
-            try { if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) { p = false; log("carregamento: usando a tela do Titã do save"); } } catch (e) { log("carregamento erro", e); }
-            return LSC.method("LoadScene").invoke(cena, mostrar, anterior, p, espera);
+        const LSC = img.class("LoadingScreenCover");
+        const icall = (n: string, r: any, a: any[]) => { const h = Il2Cpp.exports.resolveInternalCall(Memory.allocUtf8String(n)); return h.isNull() ? null : new NativeFunction(h, r, a) as any; };
+        const ajustes = [["UnityEngine.Application::", "backgroundLoadingPriority", 4], ["UnityEngine.QualitySettings::", "asyncUploadTimeSlice", 12]]
+            .map(([c, n, v]) => ({ n, v, get: icall(`${c}get_${n}`, "int", []), set: icall(`${c}set_${n}`, "void", ["int"]), antes: null as number | null }));
+        const turbo = (liga: boolean) => {
+            if (!CARGA.turbo) return;
+            for (const a of ajustes) try {
+                if (!a.get || !a.set) continue;
+                if (liga) { if (a.antes === null) a.antes = a.get(); a.set(a.v); }
+                else if (a.antes !== null) { a.set(a.antes); a.antes = null; }
+            } catch (e) { log("carregamento: turbo", a.n, e); }
+        };
+        const texto = (s: any) => { try { return s && !s.isNull() ? s.content || "" : ""; } catch (e) { return ""; } };
+        const cidade = (n: string) => /^City_/i.test(n);
+        let t0 = 0, rota = "";
+        LSC.method("LoadScene").implementation = function (this: any, cena: any, mostrar: boolean, anterior: any, padrao: boolean, espera: any) {
+            let p = padrao, m = mostrar;
+            try {
+                if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) p = false;
+                const de = texto(LSC.method("get_prevScene").invoke()), para = texto(cena);
+                if (m && CARGA.cidadeDireto && cidade(de) && cidade(para) && (!espera || espera.isNull())) m = false;
+                t0 = Date.now(); rota = `${de || "?"} -> ${para}${m ? "" : " (sem tela)"}`;
+                turbo(true);
+            } catch (e) { log("carregamento erro", e); }
+            return LSC.method("LoadScene").invoke(cena, m, anterior, p, espera);
         } as any;
-        log("gancho da tela de carregamento pronto");
-    } catch (e) { log("gancho da tela de carregamento erro", e); }
+        LSC.method("Start").implementation = function (this: any) {
+            try { const an = this.field("animator").value; if (an && !an.isNull() && CARGA.animacao > 0) an.method("set_speed").invoke(CARGA.animacao); } catch (e) { log("carregamento: animação", e); }
+            return this.method("Start").invoke();
+        } as any;
+        LSC.method("OnDestroy").implementation = function (this: any) {
+            try { turbo(false); if (t0) log(`carregamento: ${rota} levou ${((Date.now() - t0) / 1000).toFixed(1)} s`); t0 = 0; } catch (e) { }
+            return this.method("OnDestroy").invoke();
+        } as any;
+        log("ganchos de carregamento prontos", ajustes.map(a => `${a.n}=${a.get ? a.get() : "?"}`).join(" "), JSON.stringify(CARGA));
+    } catch (e) { log("ganchos de carregamento erro", e); }
 
     // ===== efeitos do Flash (raios, rastro, faíscas) =====
     try {
