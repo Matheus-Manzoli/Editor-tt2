@@ -34,7 +34,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.1 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -196,7 +196,9 @@ Il2Cpp.perform(() => {
             const r = this.method("ProcessStunResistanceChanceEffect").invoke(ef, reverso, args);
             try {
                 const ch = this.field<Il2Cpp.Object>("_character").value;
-                log("chip paralisia: resistência do boneco agora", ch.method<number>("get_stunResistanceChance").invoke());
+                let v = ch.method<number>("get_stunResistanceChance").invoke();
+                if (v < 0) { ch.method("set_stunResistanceChance").invoke(0); v = 0; }
+                log("chip paralisia: resistência do boneco agora", v);
             } catch (e) { }
             return r;
         };
@@ -206,13 +208,15 @@ Il2Cpp.perform(() => {
 
     // ===== efeitos do Flash (raios, rastro, faíscas) =====
     try {
-        if (ARENA_FX.efeitos) fxOk = FX.iniciar(log);
+        // A Unity só deixa criar textura/mesh na thread principal: inicia no primeiro LateUpdate do boneco.
+        let fxTentou = false;
         CityCharacter.method("LateUpdate").implementation = function (this: Il2Cpp.Object) {
             const r = this.method("LateUpdate").invoke();
+            if (!fxTentou && ARENA_FX.efeitos) { fxTentou = true; fxOk = FX.iniciar(log); log("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)"); }
             if (fxOk && chAtual && this.equals(chAtual)) FX.quadro(this, flashOn);
             return r;
         };
-        log("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)");
+        log("efeitos: vão iniciar no primeiro quadro da cidade");
     } catch (e) { log("efeitos erro", e); }
 
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");

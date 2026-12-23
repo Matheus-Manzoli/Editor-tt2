@@ -3843,7 +3843,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.1 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -4031,7 +4031,12 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         const r = this.method("ProcessStunResistanceChanceEffect").invoke(ef, reverso, args);
         try {
           const ch = this.field("_character").value;
-          log2("chip paralisia: resist\xEAncia do boneco agora", ch.method("get_stunResistanceChance").invoke());
+          let v = ch.method("get_stunResistanceChance").invoke();
+          if (v < 0) {
+            ch.method("set_stunResistanceChance").invoke(0);
+            v = 0;
+          }
+          log2("chip paralisia: resist\xEAncia do boneco agora", v);
         } catch (e) {
         }
         return r;
@@ -4041,13 +4046,18 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log2("gancho do chip erro", e);
     }
     try {
-      if (ARENA_FX.efeitos) fxOk = iniciar(log2);
+      let fxTentou = false;
       CityCharacter.method("LateUpdate").implementation = function() {
         const r = this.method("LateUpdate").invoke();
+        if (!fxTentou && ARENA_FX.efeitos) {
+          fxTentou = true;
+          fxOk = iniciar(log2);
+          log2("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)");
+        }
         if (fxOk && chAtual && this.equals(chAtual)) quadro(this, flashOn);
         return r;
       };
-      log2("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)");
+      log2("efeitos: v\xE3o iniciar no primeiro quadro da cidade");
     } catch (e) {
       log2("efeitos erro", e);
     }
