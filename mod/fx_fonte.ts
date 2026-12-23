@@ -251,7 +251,7 @@ function montar(agora: number, pos: V3, correndo: boolean) {
         const q = Math.min(15, Math.floor((agora - e.t0) / 750 * 16));
         const r = RECT.faiscas, cw = (r[2] - r[0]) / 4, chh = (r[3] - r[1]) / 4;
         const fr = [r[0] + (q % 4) * cw, r[3] - ((q >> 2) + 1) * chh, r[0] + (q % 4 + 1) * cw, r[3] - (q >> 2) * chh];
-        const s = S * 1.1 * e.esc * E;
+        const s = S * 0.6 * e.esc * E;
         quad(sub(e.p, mul(camR, s)), mul(camR, 2 * s), mul(camU, s), fr, 1);
     }
     // vértices sobrando ficam no mesmo ponto, invisíveis; triângulos sobrando = 0,0,0
