@@ -134,7 +134,7 @@ function novoRaio(pos: V3, dirTras: V3, segLen: number) {
     const comp = Math.min(S * (1.0 + forca * 3.6) * (0.7 + Math.random() * 0.5), segLen);
     if (comp < S * 0.15) return;
     raios.push({ p: pos, d: dirTras, comp, alt: (0.55 - forca * 0.33) * (0.8 + Math.random() * 0.4), k: (Math.random() * 4) | 0,
-        lado: (Math.random() - 0.5) * S * 0.3, t0: Date.now(), vida: 350 + Math.random() * 300, flip: Math.random() < 0.5 });
+        lado: (Math.random() + Math.random() - 1) * S * 0.24, t0: Date.now(), vida: 350 + Math.random() * 300, flip: Math.random() < 0.5 });
 }
 
 // chamado a cada quadro (LateUpdate do boneco)
@@ -149,7 +149,7 @@ export function quadro(ch: Il2Cpp.Object, ativo: boolean) {
         }
         if (!medidoCh || !medidoCh.equals(ch)) { medirBoneco(ch); medidoCh = ch; }
         const pos0 = lerV3(ch.method<Il2Cpp.Object>("get_transform").invoke().method("get_position").invoke());
-        const pos = add(pos0, mul(camU, S * 0.12 * FXCFG.escala)); // um pouco acima do ponto do boneco
+        const pos = add(pos0, mul(camU, S * 0.22 * FXCFG.escala)); // meio do corpo
         const dt = ultimoT ? Math.max(1, agora - ultimoT) / 1000 : 0.016;
         const mov = ultimaPos ? sub(pos, ultimaPos) : [0, 0, 0] as V3;
         const vel = len(mov) / dt;
@@ -204,7 +204,7 @@ function montar(agora: number, pos: V3, correndo: boolean) {
         const r = RECT.brilho, um = (r[0] + r[2]) / 2; let ant = -1, antB = -1;
         const dCab: number[] = new Array(pts.length); dCab[pts.length - 1] = 0;
         for (let i = pts.length - 2; i >= 0; i--) dCab[i] = dCab[i + 1] + len(sub(pts[i + 1].p, pts[i].p));
-        const total = dCab[0], pontaCab = S * 0.9, pontaCauda = S * 1.2;
+        const total = dCab[0], pontaCab = S * 0.12, pontaCauda = S * 1.2;
         const suave = (x: number) => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
         for (let i = 0; i < pts.length; i++) {
             const a = pts[Math.max(0, i - 1)].p, b = pts[Math.min(pts.length - 1, i + 1)].p;
@@ -212,7 +212,7 @@ function montar(agora: number, pos: V3, correndo: boolean) {
             const idade = (agora - pts[i].t) / 1400;
             const ponta = suave(dCab[i] / pontaCab) * suave((total - dCab[i]) / pontaCauda);
             const al = Math.max(0, 1 - idade) * pts[i].f * ponta;
-            const w = S * 0.14 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade)) * (0.25 + 0.75 * ponta);
+            const w = S * 0.14 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade)) * (0.85 + 0.15 * ponta);
             const i0 = vert(sub(pts[i].p, mul(s, w)), um, r[1], al), i1 = vert(add(pts[i].p, mul(s, w)), um, r[3], al);
             if (ant >= 0) { tri(ant, antB, i1); tri(ant, i1, i0); }
             ant = i0; antB = i1;

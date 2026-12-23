@@ -3646,7 +3646,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       comp,
       alt: (0.55 - forca * 0.33) * (0.8 + Math.random() * 0.4),
       k: Math.random() * 4 | 0,
-      lado: (Math.random() - 0.5) * S * 0.3,
+      lado: (Math.random() + Math.random() - 1) * S * 0.24,
       t0: Date.now(),
       vida: 350 + Math.random() * 300,
       flip: Math.random() < 0.5
@@ -3668,7 +3668,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         medidoCh = ch;
       }
       const pos0 = lerV3(ch.method("get_transform").invoke().method("get_position").invoke());
-      const pos = add(pos0, mul(camU, S * 0.12 * FXCFG.escala));
+      const pos = add(pos0, mul(camU, S * 0.22 * FXCFG.escala));
       const dt = ultimoT ? Math.max(1, agora - ultimoT) / 1e3 : 0.016;
       const mov = ultimaPos ? sub(pos, ultimaPos) : [0, 0, 0];
       const vel = len(mov) / dt;
@@ -3752,7 +3752,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       const dCab = new Array(pts.length);
       dCab[pts.length - 1] = 0;
       for (let i = pts.length - 2; i >= 0; i--) dCab[i] = dCab[i + 1] + len(sub(pts[i + 1].p, pts[i].p));
-      const total = dCab[0], pontaCab = S * 0.9, pontaCauda = S * 1.2;
+      const total = dCab[0], pontaCab = S * 0.12, pontaCauda = S * 1.2;
       const suave = (x) => {
         const t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
@@ -3763,7 +3763,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         const idade = (agora - pts[i].t) / 1400;
         const ponta = suave(dCab[i] / pontaCab) * suave((total - dCab[i]) / pontaCauda);
         const al = Math.max(0, 1 - idade) * pts[i].f * ponta;
-        const w = S * 0.14 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade)) * (0.25 + 0.75 * ponta);
+        const w = S * 0.14 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade)) * (0.85 + 0.15 * ponta);
         const i0 = vert(sub(pts[i].p, mul(s, w)), um, r[1], al), i1 = vert(add(pts[i].p, mul(s, w)), um, r[3], al);
         if (ant >= 0) {
           tri(ant, antB, i1);
@@ -3871,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.3 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.4 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
