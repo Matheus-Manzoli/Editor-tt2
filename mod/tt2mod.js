@@ -3668,7 +3668,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         medidoCh = ch;
       }
       const pos0 = lerV3(ch.method("get_transform").invoke().method("get_position").invoke());
-      const pos = add(pos0, mul(camU, S * 0.45 * FXCFG.escala));
+      const pos = add(pos0, mul(camU, S * 0.12 * FXCFG.escala));
       const dt = ultimoT ? Math.max(1, agora - ultimoT) / 1e3 : 0.016;
       const mov = ultimaPos ? sub(pos, ultimaPos) : [0, 0, 0];
       const vel = len(mov) / dt;
@@ -3749,11 +3749,21 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     if (pts.length >= 2) {
       const r = RECT.brilho, um = (r[0] + r[2]) / 2;
       let ant = -1, antB = -1;
+      const dCab = new Array(pts.length);
+      dCab[pts.length - 1] = 0;
+      for (let i = pts.length - 2; i >= 0; i--) dCab[i] = dCab[i + 1] + len(sub(pts[i + 1].p, pts[i].p));
+      const total = dCab[0], pontaCab = S * 0.9, pontaCauda = S * 1.2;
+      const suave = (x) => {
+        const t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+      };
       for (let i = 0; i < pts.length; i++) {
         const a = pts[Math.max(0, i - 1)].p, b = pts[Math.min(pts.length - 1, i + 1)].p;
         const s = ladoDe(norm(sub(b, a)));
-        const idade = (agora - pts[i].t) / 1400, al = Math.max(0, 1 - idade) * pts[i].f;
-        const w = S * 0.32 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade));
+        const idade = (agora - pts[i].t) / 1400;
+        const ponta = suave(dCab[i] / pontaCab) * suave((total - dCab[i]) / pontaCauda);
+        const al = Math.max(0, 1 - idade) * pts[i].f * ponta;
+        const w = S * 0.14 * E * (0.6 + 0.6 * pts[i].f) * (0.5 + 0.5 * (1 - idade)) * (0.25 + 0.75 * ponta);
         const i0 = vert(sub(pts[i].p, mul(s, w)), um, r[1], al), i1 = vert(add(pts[i].p, mul(s, w)), um, r[3], al);
         if (ant >= 0) {
           tri(ant, antB, i1);
@@ -3861,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.2 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.3 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
