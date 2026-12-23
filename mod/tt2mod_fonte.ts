@@ -1,6 +1,5 @@
 import "frida-il2cpp-bridge";
 import * as FX from "./fx";
-import * as MAGO from "./mago";
 declare const console: { log(...a: any[]): void };
 
 /* ===== TT2 mod: Flash (v4) =====
@@ -36,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod v6: Solano v1 + Flash v5.5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -107,8 +106,6 @@ Il2Cpp.perform(() => {
         } catch (e) { return "estado? " + e; }
     }
     CityCharacter.method("Move").implementation = function (this: Il2Cpp.Object, ang: number, doDeslize: boolean) {
-        if (doDeslize && MAGO.bloqueia()) return false;
-        if (MAGO.estaAtivo()) { desligar("Solano ativo"); return this.method<boolean>("Move").invoke(ang, doDeslize); }
         if (doDeslize) {
             const agora = Date.now();
             const novoDeslize = agora - ultimaChamada > CFG.mesmoDeslizeMs;
@@ -134,18 +131,16 @@ Il2Cpp.perform(() => {
     // (ignora toques logo depois de um deslize, caso o jogo conte o fim do deslize como toque)
     const tocou = (m: string) => { if (Date.now() - ultimo > 350) desligar(m); };
     CityCharacter.method("MoveToTappedPoint").implementation = function (this: Il2Cpp.Object, p: any) {
-        if (MAGO.bloqueia()) return;
         tocou("toque para andar");
         return this.method("MoveToTappedPoint").invoke(p);
     };
     CityController.method("HandleSingleTap").implementation = function (this: Il2Cpp.Object, p: any) {
-        if (MAGO.bloqueia()) return;
         tocou("toque na tela");
         return this.method("HandleSingleTap").invoke(p);
     };
     // personagem novo (troca de cena) começa no normal
     CityCharacter.method("Start").implementation = function (this: Il2Cpp.Object) {
-        flashOn = false; rastro = null; chAtual = null; FX.limpar(); MAGO.cenaNova();
+        flashOn = false; rastro = null; chAtual = null; FX.limpar();
         return this.method("Start").invoke();
     };
 
@@ -166,7 +161,6 @@ Il2Cpp.perform(() => {
             if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
             if (j.efeitos === false) ARENA_FX.efeitos = false;
             if (typeof j.tamanhoEfeitos === "number") FX.FXCFG.escala = j.tamanhoEfeitos;
-            if (j.solano && typeof j.solano === "object") Object.assign(MAGO.MCFG, j.solano);
             log("config lida:", JSON.stringify(ARENA));
         } else log("sem tt2mod_config.json; padrão:", JSON.stringify(ARENA));
     } catch (e) { log("config erro (usando padrão)", e); }
@@ -227,16 +221,6 @@ Il2Cpp.perform(() => {
     } catch (e) { log("gancho do chip erro", e); }
 
 
-    // ===== Solano: enquanto mira ou voa, o toque não abre conversa nem loja =====
-    try {
-        MAGO.iniciar(log);
-        for (const [c, m] of [["CityNPC", "OnNPCClicked"], ["CityEntityNPC", "HandleOnClick"], ["CityEntityBuilding", "HandleOnClick"]]) {
-            const me = img.class(c).method(m);
-            me.implementation = function (this: any, ...a: any[]) { if (MAGO.bloqueia()) return; return this.method(m).invoke(...a); } as any;
-        }
-        log("solano: ganchos prontos");
-    } catch (e) { MAGO.MCFG.ligado = false; log("solano: ganchos erro", e); }
-
     // ===== efeitos do Flash (raios, rastro, faíscas) =====
     try {
         // A Unity só deixa criar textura/mesh na thread principal: inicia no primeiro LateUpdate do boneco.
@@ -245,7 +229,6 @@ Il2Cpp.perform(() => {
             const r = this.method("LateUpdate").invoke();
             if (!fxTentou && ARENA_FX.efeitos) { fxTentou = true; fxOk = FX.iniciar(log); log("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)"); }
             if (fxOk && chAtual && this.equals(chAtual)) FX.quadro(this, flashOn);
-            MAGO.quadro(this);
             return r;
         };
         log("efeitos: vão iniciar no primeiro quadro da cidade");
