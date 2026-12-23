@@ -3491,7 +3491,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod Flash v4 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v4 + Arena v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3607,6 +3607,53 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       chAtual = null;
       return this.method("Start").invoke();
     };
+    const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
+    const ARENA = { musica: "nbts", cenario: "aleatorio" };
+    try {
+      const IOFile = Il2Cpp.corlib.class("System.IO.File");
+      if (IOFile.method("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
+        const txt = IOFile.method("ReadAllText", 1).invoke(Il2Cpp.string(ARQ_CFG)).content || "";
+        const j = JSON.parse(txt);
+        if (typeof j.musica === "string") ARENA.musica = j.musica.toLowerCase();
+        if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
+        log("config lida:", JSON.stringify(ARENA));
+      } else log("sem tt2mod_config.json; padr\xE3o:", JSON.stringify(ARENA));
+    } catch (e) {
+      log("config erro (usando padr\xE3o)", e);
+    }
+    try {
+      const BAD = img.class("BattleArenaDatabase");
+      const MUSICA_NBTS = "Audio/Music/music_nbts";
+      const NBTS_UID = 4;
+      const ajustar = (arena, de) => {
+        if (!arena || arena.isNull()) return;
+        try {
+          const nome = arena.field("_arenaName").value.content;
+          if (ARENA.musica === "nbts") {
+            arena.field("_battleThemePath").value = Il2Cpp.string(MUSICA_NBTS);
+            arena.field("_overrideResultsMusic").value = true;
+          }
+          log("batalha:", de, "\u2192", nome, "| m\xFAsica:", arena.field("_battleThemePath").value.content);
+        } catch (e) {
+          log("ajustar arena erro", e);
+        }
+      };
+      BAD.method("GetRandomArena").implementation = function() {
+        let r;
+        if (ARENA.cenario === "nbts") r = this.method("GetArenaByUID").invoke(NBTS_UID);
+        else r = this.method("GetRandomArena").invoke();
+        ajustar(r, "aleat\xF3ria");
+        return r;
+      };
+      BAD.method("GetArenaByUID").implementation = function(uid) {
+        const r = this.method("GetArenaByUID").invoke(uid);
+        ajustar(r, "uid " + uid);
+        return r;
+      };
+      log("ganchos de batalha prontos: GetRandomArena, GetArenaByUID");
+    } catch (e) {
+      log("ganchos de batalha erro", e);
+    }
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
   });
 })();

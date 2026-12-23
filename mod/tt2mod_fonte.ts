@@ -33,7 +33,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v4 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v4 + Arena v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -123,6 +123,53 @@ Il2Cpp.perform(() => {
         flashOn = false; rastro = null; chAtual = null;
         return this.method("Start").invoke();
     };
+
+
+    // ===== Batalhas: música e cenário =====
+    // Arquivo opcional /storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json
+    //   {"musica": "nbts" | "original", "cenario": "aleatorio" | "nbts"}
+    // Padrão: música "A Noite Vai Brilhar" em todos os cenários, cenário aleatório.
+    const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
+    const ARENA = { musica: "nbts", cenario: "aleatorio" } as { musica: string, cenario: string };
+    try {
+        const IOFile = Il2Cpp.corlib.class("System.IO.File");
+        if (IOFile.method<boolean>("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
+            const txt = IOFile.method<Il2Cpp.String>("ReadAllText", 1).invoke(Il2Cpp.string(ARQ_CFG)).content || "";
+            const j = JSON.parse(txt);
+            if (typeof j.musica === "string") ARENA.musica = j.musica.toLowerCase();
+            if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
+            log("config lida:", JSON.stringify(ARENA));
+        } else log("sem tt2mod_config.json; padrão:", JSON.stringify(ARENA));
+    } catch (e) { log("config erro (usando padrão)", e); }
+    try {
+        const BAD = img.class("BattleArenaDatabase");
+        const MUSICA_NBTS = "Audio/Music/music_nbts";
+        const NBTS_UID = 4;
+        const ajustar = (arena: Il2Cpp.Object | null, de: string) => {
+            if (!arena || arena.isNull()) return;
+            try {
+                const nome = arena.field<Il2Cpp.String>("_arenaName").value.content;
+                if (ARENA.musica === "nbts") {
+                    arena.field("_battleThemePath").value = Il2Cpp.string(MUSICA_NBTS);
+                    arena.field("_overrideResultsMusic").value = true;
+                }
+                log("batalha:", de, "→", nome, "| música:", arena.field<Il2Cpp.String>("_battleThemePath").value.content);
+            } catch (e) { log("ajustar arena erro", e); }
+        };
+        BAD.method("GetRandomArena").implementation = function (this: Il2Cpp.Object) {
+            let r: Il2Cpp.Object;
+            if (ARENA.cenario === "nbts") r = this.method<Il2Cpp.Object>("GetArenaByUID").invoke(NBTS_UID);
+            else r = this.method<Il2Cpp.Object>("GetRandomArena").invoke();
+            ajustar(r, "aleatória");
+            return r;
+        };
+        BAD.method("GetArenaByUID").implementation = function (this: Il2Cpp.Object, uid: number) {
+            const r = this.method<Il2Cpp.Object>("GetArenaByUID").invoke(uid);
+            ajustar(r, "uid " + uid);
+            return r;
+        };
+        log("ganchos de batalha prontos: GetRandomArena, GetArenaByUID");
+    } catch (e) { log("ganchos de batalha erro", e); }
 
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
 });
