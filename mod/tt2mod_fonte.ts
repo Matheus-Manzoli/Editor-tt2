@@ -33,7 +33,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v4 + Arena v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v4 + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -170,6 +170,45 @@ Il2Cpp.perform(() => {
         };
         log("ganchos de batalha prontos: GetRandomArena, GetArenaByUID");
     } catch (e) { log("ganchos de batalha erro", e); }
+
+
+    // ===== Chip Super Stun Resistor: 100% fora do online =====
+    // O jogo lê a chance em Character.get_stunResistanceChance na hora de paralisar.
+    // Fora de batalha online (Player.pvpData.isInPvpBattle), quem tem o chip (chance >= 0,5)
+    // e não é o inimigo em campo passa a resistir sempre.
+    try {
+        const Player = img.class("Player");
+        const BattleController = img.class("BattleController");
+        const emPvp = (): boolean => {
+            try {
+                const p = Player.method<Il2Cpp.Object>("get_instance").invoke();
+                if (!p || p.isNull()) return true;
+                const pvp = p.field<Il2Cpp.Object>("_pvpData").value;
+                if (!pvp || pvp.isNull()) return true;
+                return pvp.field<boolean>("isInPvpBattle").value;
+            } catch (e) { log("chip: erro ao checar online, deixando normal", e); return true; }
+        };
+        const ehInimigo = (ch: Il2Cpp.Object): boolean => {
+            try {
+                const bc = BattleController.method<Il2Cpp.Object>("get_instance").invoke();
+                if (!bc || bc.isNull()) return false;
+                const en = bc.field<Il2Cpp.Object>("_enemyCharacter").value;
+                if (!en || en.isNull()) return false;
+                const c = en.field<Il2Cpp.Object>("_character").value;
+                return !!c && !c.isNull() && c.handle.equals(ch.handle);
+            } catch (e) { return false; }
+        };
+        img.class("Character").method("get_stunResistanceChance").implementation = function (this: Il2Cpp.Object) {
+            const r = this.method<number>("get_stunResistanceChance").invoke();
+            if (r >= 0.49 && r < 1) {
+                const online = emPvp(), inimigo = ehInimigo(this);
+                if (!online && !inimigo) { log("chip: resistência", r, "→ 1 (fora do online)"); return 1; }
+                log("chip: resistência", r, "mantida", online ? "(online)" : "(inimigo)");
+            }
+            return r;
+        };
+        log("gancho do chip pronto: Character.get_stunResistanceChance");
+    } catch (e) { log("gancho do chip erro", e); }
 
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
 });
