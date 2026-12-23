@@ -3491,7 +3491,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod Flash v4 + Arena v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v4 + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3653,6 +3653,32 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log("ganchos de batalha prontos: GetRandomArena, GetArenaByUID");
     } catch (e) {
       log("ganchos de batalha erro", e);
+    }
+    try {
+      const Slot = img.class("CharacterModChipSlot");
+      const meio = (v) => Math.abs(v - 0.5) < 1e-3;
+      Slot.method("ProcessStunResistanceChanceEffect").implementation = function(ef, reverso, args) {
+        try {
+          const p = ef.field("probability").value, fv = ef.field("floatValue").value, iv = ef.field("intValue").value;
+          log("chip paralisia: antes probability", p, "floatValue", fv, "intValue", iv, "reverso", reverso);
+          if (meio(p)) ef.field("probability").value = 1;
+          if (meio(fv)) ef.field("floatValue").value = 1;
+          if (Math.abs(fv - 50) < 1e-3) ef.field("floatValue").value = 100;
+          if (iv === 50) ef.field("intValue").value = 100;
+        } catch (e) {
+          log("chip paralisia: erro ao ler efeito", e);
+        }
+        const r = this.method("ProcessStunResistanceChanceEffect").invoke(ef, reverso, args);
+        try {
+          const ch = this.field("_character").value;
+          log("chip paralisia: resist\xEAncia do boneco agora", ch.method("get_stunResistanceChance").invoke());
+        } catch (e) {
+        }
+        return r;
+      };
+      log("gancho do chip de paralisia pronto");
+    } catch (e) {
+      log("gancho do chip erro", e);
     }
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
   });
