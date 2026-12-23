@@ -3635,7 +3635,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
   }
   function estouro() {
     if (!ultimaPos) return;
-    estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.6 + forca * 0.8 });
+    estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.7 + forca * 0.4 });
   }
   function novoRaio(pos, dirTras, segLen) {
     const comp = Math.min(S * (1 + forca * 3.6) * (0.7 + Math.random() * 0.5), segLen);
@@ -3807,7 +3807,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       const q = Math.min(15, Math.floor((agora - e.t0) / 750 * 16));
       const r = RECT.faiscas, cw = (r[2] - r[0]) / 4, chh = (r[3] - r[1]) / 4;
       const fr = [r[0] + q % 4 * cw, r[3] - ((q >> 2) + 1) * chh, r[0] + (q % 4 + 1) * cw, r[3] - (q >> 2) * chh];
-      const s = S * 0.6 * e.esc * E;
+      const s = S * 0.38 * e.esc * E;
       quad(sub(e.p, mul(camR, s)), mul(camR, 2 * s), mul(camU, s), fr, 1);
     }
     for (let i = nv; i < MAXV; i++) {
@@ -3871,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.8 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.9 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");

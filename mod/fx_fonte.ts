@@ -127,7 +127,7 @@ export function medirBoneco(ch: Il2Cpp.Object) {
 
 export function estouro() {
     if (!ultimaPos) return;
-    estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.6 + forca * 0.8 });
+    estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.7 + forca * 0.4 });
 }
 
 function novoRaio(pos: V3, dirTras: V3, segLen: number) {
@@ -251,7 +251,7 @@ function montar(agora: number, pos: V3, correndo: boolean) {
         const q = Math.min(15, Math.floor((agora - e.t0) / 750 * 16));
         const r = RECT.faiscas, cw = (r[2] - r[0]) / 4, chh = (r[3] - r[1]) / 4;
         const fr = [r[0] + (q % 4) * cw, r[3] - ((q >> 2) + 1) * chh, r[0] + (q % 4 + 1) * cw, r[3] - (q >> 2) * chh];
-        const s = S * 0.6 * e.esc * E;
+        const s = S * 0.38 * e.esc * E;
         quad(sub(e.p, mul(camR, s)), mul(camR, 2 * s), mul(camU, s), fr, 1);
     }
     // vértices sobrando ficam no mesmo ponto, invisíveis; triângulos sobrando = 0,0,0
