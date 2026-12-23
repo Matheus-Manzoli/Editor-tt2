@@ -3491,7 +3491,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log("===== mod Flash v4 + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v4 + Arena v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3653,49 +3653,6 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log("ganchos de batalha prontos: GetRandomArena, GetArenaByUID");
     } catch (e) {
       log("ganchos de batalha erro", e);
-    }
-    try {
-      const Player = img.class("Player");
-      const BattleController = img.class("BattleController");
-      const emPvp = () => {
-        try {
-          const p = Player.method("get_instance").invoke();
-          if (!p || p.isNull()) return true;
-          const pvp = p.field("_pvpData").value;
-          if (!pvp || pvp.isNull()) return true;
-          return pvp.field("isInPvpBattle").value;
-        } catch (e) {
-          log("chip: erro ao checar online, deixando normal", e);
-          return true;
-        }
-      };
-      const ehInimigo = (ch) => {
-        try {
-          const bc = BattleController.method("get_instance").invoke();
-          if (!bc || bc.isNull()) return false;
-          const en = bc.field("_enemyCharacter").value;
-          if (!en || en.isNull()) return false;
-          const c = en.field("_character").value;
-          return !!c && !c.isNull() && c.handle.equals(ch.handle);
-        } catch (e) {
-          return false;
-        }
-      };
-      img.class("Character").method("get_stunResistanceChance").implementation = function() {
-        const r = this.method("get_stunResistanceChance").invoke();
-        if (r >= 0.49 && r < 1) {
-          const online = emPvp(), inimigo = ehInimigo(this);
-          if (!online && !inimigo) {
-            log("chip: resist\xEAncia", r, "\u2192 1 (fora do online)");
-            return 1;
-          }
-          log("chip: resist\xEAncia", r, "mantida", online ? "(online)" : "(inimigo)");
-        }
-        return r;
-      };
-      log("gancho do chip pronto: Character.get_stunResistanceChance");
-    } catch (e) {
-      log("gancho do chip erro", e);
     }
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
   });
