@@ -35,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v5.5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.6 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -220,6 +220,20 @@ Il2Cpp.perform(() => {
         log("gancho do chip de paralisia pronto");
     } catch (e) { log("gancho do chip erro", e); }
 
+
+    // ===== Tela de carregamento da abertura: usa o Titã do save =====
+    // Ao abrir, o jogo pede a skin padrão (a do Robin) para todo mundo. Se o save já tem um Titã, usa a tela dele.
+    try {
+        const SU = img.tryClass("SaveUtility") || Il2Cpp.domain.assembly("Assembly-CSharp-firstpass").image.class("SaveUtility");
+        const temSkin = SU.method<boolean>("HasKey", 1);
+        const LSC = img.class("LoadingScreenCover"), LS = LSC.method("LoadScene");
+        LS.implementation = function (this: any, cena: any, mostrar: boolean, anterior: any, padrao: boolean, espera: any) {
+            let p = padrao;
+            try { if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) { p = false; log("carregamento: usando a tela do Titã do save"); } } catch (e) { log("carregamento erro", e); }
+            return LSC.method("LoadScene").invoke(cena, mostrar, anterior, p, espera);
+        } as any;
+        log("gancho da tela de carregamento pronto");
+    } catch (e) { log("gancho da tela de carregamento erro", e); }
 
     // ===== efeitos do Flash (raios, rastro, faíscas) =====
     try {

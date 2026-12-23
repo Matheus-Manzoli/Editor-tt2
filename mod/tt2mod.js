@@ -3871,7 +3871,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.6 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -4098,6 +4098,26 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log2("gancho do chip de paralisia pronto");
     } catch (e) {
       log2("gancho do chip erro", e);
+    }
+    try {
+      const SU = img.tryClass("SaveUtility") || Il2Cpp.domain.assembly("Assembly-CSharp-firstpass").image.class("SaveUtility");
+      const temSkin = SU.method("HasKey", 1);
+      const LSC = img.class("LoadingScreenCover"), LS = LSC.method("LoadScene");
+      LS.implementation = function(cena, mostrar, anterior, padrao, espera) {
+        let p = padrao;
+        try {
+          if (p && temSkin.invoke(Il2Cpp.string("GAME_SKIN_NAME"))) {
+            p = false;
+            log2("carregamento: usando a tela do Tit\xE3 do save");
+          }
+        } catch (e) {
+          log2("carregamento erro", e);
+        }
+        return LSC.method("LoadScene").invoke(cena, mostrar, anterior, p, espera);
+      };
+      log2("gancho da tela de carregamento pronto");
+    } catch (e) {
+      log2("gancho da tela de carregamento erro", e);
     }
     try {
       let fxTentou = false;
