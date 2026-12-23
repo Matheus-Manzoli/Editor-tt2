@@ -39,6 +39,7 @@ type Estouro = { p: V3, t0: number, esc: number };
 let pts: Ponto[] = [], raios: Raio[] = [], estouros: Estouro[] = [];
 let ultimaPos: V3 | null = null, ultimoT = 0, segIni: V3 | null = null, segDir: V3 | null = null, velAnt = 0, proxRaio = 0;
 let S = 1; // tamanho do boneco no mundo (altura)
+let tremor = { flip: false, h: 1, a: 1, lado: 0 }, proxTremor = 0;
 let forca = 0.6, medidoCh: Il2Cpp.Object | null = null;
 export function setForca(f: number) { forca = Math.max(0.15, Math.min(1, f)); }
 
@@ -211,11 +212,25 @@ function montar(agora: number, pos: V3, correndo: boolean) {
             ant = i0; antB = i1;
         }
     }
-    // rastro preso no boneco
+    // rastro preso no boneco: tremula (vira, muda de altura e brilho) e começa sumido junto do corpo
     if (correndo && segIni && segDir) {
         const r = RECT.rastro; const segLen = len(sub(pos, segIni));
         const L = Math.min(segLen, S * (1.6 + forca * 3.2) * E);
-        if (L > S * 0.1) { const h = L * 0.2 * 1.4 * 0.5; quad(pos, mul(segDir, -L), mul(ladoDe(segDir), h), r, 0.55 + 0.45 * forca); }
+        if (L > S * 0.1) {
+            if (agora >= proxTremor) { tremor = { flip: Math.random() < 0.5, h: 0.8 + Math.random() * 0.4, a: 0.75 + Math.random() * 0.25, lado: (Math.random() - 0.5) * S * 0.08 }; proxTremor = agora + 55 + Math.random() * 40; }
+            const h = Math.min(L * 0.07, S * 0.33) * tremor.h * E;
+            const s = ladoDe(segDir), meio = mul(s, h), base = add(pos, mul(s, tremor.lado));
+            const a = (0.55 + 0.45 * forca) * tremor.a, k = 0.3;
+            const v0 = tremor.flip ? r[3] : r[1], v1 = tremor.flip ? r[1] : r[3], uk = r[0] + (r[2] - r[0]) * k;
+            const pk = add(base, mul(segDir, -L * k)), pe = add(base, mul(segDir, -L));
+            // trecho 1: do corpo até 30% (aparece aos poucos)
+            const i0 = vert(sub(base, meio), r[0], v0, 0), i1 = vert(add(base, meio), r[0], v1, 0);
+            const i2 = vert(add(pk, meio), uk, v1, a), i3 = vert(sub(pk, meio), uk, v0, a);
+            tri(i0, i1, i2); tri(i0, i2, i3);
+            // trecho 2: até o fim (a própria imagem já some)
+            const i4 = vert(add(pe, meio), r[2], v1, a), i5 = vert(sub(pe, meio), r[2], v0, a);
+            tri(i3, i2, i4); tri(i3, i4, i5);
+        }
     }
     // raios
     for (const ra of raios) {

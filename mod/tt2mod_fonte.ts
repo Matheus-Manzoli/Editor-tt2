@@ -12,6 +12,7 @@ const CFG = {
     mesmoDeslizeMs: 80, // o jogo chama Move 2 vezes por deslize (~1 ms): conta como um só
     tolAngulo: 40,      // graus de tolerância para "mesma direção"
     velocidade: 5.25,   // multiplicador no modo Flash (3,5 da v1 + 50%)
+    animacao: 2.2,      // pernas mais rápidas no modo Flash
 };
 
 let logFile: File | null = null;
@@ -34,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v5.1 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5.2 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -64,12 +65,26 @@ Il2Cpp.perform(() => {
             } catch (e) { log("tween", f, e); }
         }
     }
+    let animOrig: number | null = null;
+    function velAnimacao(ch: Il2Cpp.Object, rapido: boolean) {
+        try {
+            const an = ch.field("animator").value as Il2Cpp.Object;
+            if (!an || an.isNull()) return;
+            const setT = an.class.tryMethod("set_timeScale") ? "timeScale" : an.class.tryMethod("set_speed") ? "speed" : "";
+            if (!setT) { log("animação: não sei acelerar", an.class.name); return; }
+            if (rapido) {
+                if (animOrig === null) animOrig = an.method<number>("get_" + setT).invoke();
+                an.method("set_" + setT).invoke((animOrig || 1) * CFG.animacao);
+            } else if (animOrig !== null) { an.method("set_" + setT).invoke(animOrig); animOrig = null; }
+        } catch (e) { log("animação erro", e); }
+    }
     function ligar(ch: Il2Cpp.Object) {
         if (flashOn && chAtual && chAtual.equals(ch)) return;
         velNormal = ch.field<number>("baseMoveSpeed").value || ch.field<number>("moveSpeed").value;
         flashOn = true; chAtual = ch;
         ch.field("moveSpeed").value = velNormal * CFG.velocidade;
         acelerarTweens(ch, CFG.velocidade);
+        velAnimacao(ch, true);
         if (!fxOk) setRastro(ch, true);
         log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
     }
@@ -77,7 +92,7 @@ Il2Cpp.perform(() => {
         if (!flashOn) return;
         flashOn = false;
         if (fxOk && motivo.startsWith("toque")) FX.estouro();
-        try { if (chAtual) { chAtual.field("moveSpeed").value = velNormal; acelerarTweens(chAtual, 1); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
+        try { if (chAtual) { chAtual.field("moveSpeed").value = velNormal; acelerarTweens(chAtual, 1); velAnimacao(chAtual, false); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
         log("Flash desligado: " + motivo);
     }
 
@@ -108,7 +123,7 @@ Il2Cpp.perform(() => {
             }
         }
         const r = this.method("Move").invoke(ang, doDeslize);
-        if (flashOn && doDeslize) acelerarTweens(this, CFG.velocidade);
+        if (flashOn && doDeslize) { acelerarTweens(this, CFG.velocidade); velAnimacao(this, true); }
         return r;
     };
 

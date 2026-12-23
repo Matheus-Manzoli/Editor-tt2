@@ -3515,6 +3515,8 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
   var velAnt = 0;
   var proxRaio = 0;
   var S = 1;
+  var tremor = { flip: false, h: 1, a: 1, lado: 0 };
+  var proxTremor = 0;
   var forca = 0.6;
   var medidoCh = null;
   function setForca(f) {
@@ -3766,8 +3768,22 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       const segLen = len(sub(pos, segIni));
       const L = Math.min(segLen, S * (1.6 + forca * 3.2) * E);
       if (L > S * 0.1) {
-        const h = L * 0.2 * 1.4 * 0.5;
-        quad(pos, mul(segDir, -L), mul(ladoDe(segDir), h), r, 0.55 + 0.45 * forca);
+        if (agora >= proxTremor) {
+          tremor = { flip: Math.random() < 0.5, h: 0.8 + Math.random() * 0.4, a: 0.75 + Math.random() * 0.25, lado: (Math.random() - 0.5) * S * 0.08 };
+          proxTremor = agora + 55 + Math.random() * 40;
+        }
+        const h = Math.min(L * 0.07, S * 0.33) * tremor.h * E;
+        const s = ladoDe(segDir), meio = mul(s, h), base = add(pos, mul(s, tremor.lado));
+        const a = (0.55 + 0.45 * forca) * tremor.a, k = 0.3;
+        const v0 = tremor.flip ? r[3] : r[1], v1 = tremor.flip ? r[1] : r[3], uk = r[0] + (r[2] - r[0]) * k;
+        const pk = add(base, mul(segDir, -L * k)), pe = add(base, mul(segDir, -L));
+        const i0 = vert(sub(base, meio), r[0], v0, 0), i1 = vert(add(base, meio), r[0], v1, 0);
+        const i2 = vert(add(pk, meio), uk, v1, a), i3 = vert(sub(pk, meio), uk, v0, a);
+        tri(i0, i1, i2);
+        tri(i0, i2, i3);
+        const i4 = vert(add(pe, meio), r[2], v1, a), i5 = vert(sub(pe, meio), r[2], v0, a);
+        tri(i3, i2, i4);
+        tri(i3, i4, i5);
       }
     }
     for (const ra of raios) {
@@ -3819,8 +3835,10 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
     // o jogo chama Move 2 vezes por deslize (~1 ms): conta como um só
     tolAngulo: 40,
     // graus de tolerância para "mesma direção"
-    velocidade: 5.25
+    velocidade: 5.25,
     // multiplicador no modo Flash (3,5 da v1 + 50%)
+    animacao: 2.2
+    // pernas mais rápidas no modo Flash
   };
   var logFile = null;
   function log2(...a) {
@@ -3843,7 +3861,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.1 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v5.2 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -3875,6 +3893,27 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         }
       }
     }
+    let animOrig = null;
+    function velAnimacao(ch, rapido) {
+      try {
+        const an = ch.field("animator").value;
+        if (!an || an.isNull()) return;
+        const setT = an.class.tryMethod("set_timeScale") ? "timeScale" : an.class.tryMethod("set_speed") ? "speed" : "";
+        if (!setT) {
+          log2("anima\xE7\xE3o: n\xE3o sei acelerar", an.class.name);
+          return;
+        }
+        if (rapido) {
+          if (animOrig === null) animOrig = an.method("get_" + setT).invoke();
+          an.method("set_" + setT).invoke((animOrig || 1) * CFG.animacao);
+        } else if (animOrig !== null) {
+          an.method("set_" + setT).invoke(animOrig);
+          animOrig = null;
+        }
+      } catch (e) {
+        log2("anima\xE7\xE3o erro", e);
+      }
+    }
     function ligar(ch) {
       if (flashOn && chAtual && chAtual.equals(ch)) return;
       velNormal = ch.field("baseMoveSpeed").value || ch.field("moveSpeed").value;
@@ -3882,6 +3921,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       chAtual = ch;
       ch.field("moveSpeed").value = velNormal * CFG.velocidade;
       acelerarTweens(ch, CFG.velocidade);
+      velAnimacao(ch, true);
       if (!fxOk) setRastro(ch, true);
       log2(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
     }
@@ -3893,6 +3933,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         if (chAtual) {
           chAtual.field("moveSpeed").value = velNormal;
           acelerarTweens(chAtual, 1);
+          velAnimacao(chAtual, false);
           setRastro(chAtual, false);
         }
       } catch (e) {
@@ -3943,7 +3984,10 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
         }
       }
       const r = this.method("Move").invoke(ang, doDeslize);
-      if (flashOn && doDeslize) acelerarTweens(this, CFG.velocidade);
+      if (flashOn && doDeslize) {
+        acelerarTweens(this, CFG.velocidade);
+        velAnimacao(this, true);
+      }
       return r;
     };
     const tocou = (m) => {
