@@ -3633,6 +3633,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log("fx: n\xE3o consegui medir o boneco (usando 1)", e);
     }
   }
+  var BATIDA = { seg: 50, some: 250 };
   function estouro() {
     if (!ultimaPos) return;
     estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.7 + forca * 0.4 });
@@ -3695,7 +3696,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       ultimoT = agora;
       pts = pts.filter((p) => agora - p.t < 1400);
       raios = raios.filter((r) => agora - r.t0 < r.vida);
-      estouros = estouros.filter((e) => agora - e.t0 < 750);
+      estouros = estouros.filter((e) => agora - e.t0 < BATIDA.seg + BATIDA.some);
       montar(agora, pos, ativo && !parado);
       erros = 0;
     } catch (e) {
@@ -3804,10 +3805,11 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       quad(add(ra.p, mul(s, ra.lado)), mul(ra.d, ra.comp), mul(s, h), r, al, ra.flip);
     }
     for (const e of estouros) {
-      const q = Math.min(15, Math.floor((agora - e.t0) / 750 * 16));
+      const dtE = agora - e.t0, kE = Math.max(0, Math.min(1, (dtE - BATIDA.seg) / BATIDA.some));
+      const q = dtE < BATIDA.seg ? 7 : Math.min(15, 8 + Math.floor(kE * 8));
       const r = RECT.faiscas, cw = (r[2] - r[0]) / 4, chh = (r[3] - r[1]) / 4;
       const fr = [r[0] + q % 4 * cw, r[3] - ((q >> 2) + 1) * chh, r[0] + (q % 4 + 1) * cw, r[3] - (q >> 2) * chh];
-      const s = S * 0.38 * e.esc * E;
+      const s = S * 0.38 * e.esc * E * (1.12 - 0.3 * kE);
       quad(sub(e.p, mul(camR, s)), mul(camR, 2 * s), mul(camU, s), fr, 1);
     }
     for (let i = nv; i < MAXV; i++) {
@@ -3871,7 +3873,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v5.9 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v6.0 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");

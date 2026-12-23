@@ -125,6 +125,7 @@ export function medirBoneco(ch: Il2Cpp.Object) {
     } catch (e) { log("fx: não consegui medir o boneco (usando 1)", e); }
 }
 
+const BATIDA = { seg: 50, some: 250 }; // ms: tempo no tamanho máximo e tempo para sumir
 export function estouro() {
     if (!ultimaPos) return;
     estouros.push({ p: ultimaPos, t0: Date.now(), esc: 0.7 + forca * 0.4 });
@@ -168,7 +169,7 @@ export function quadro(ch: Il2Cpp.Object, ativo: boolean) {
 
         pts = pts.filter(p => agora - p.t < 1400);
         raios = raios.filter(r => agora - r.t0 < r.vida);
-        estouros = estouros.filter(e => agora - e.t0 < 750);
+        estouros = estouros.filter(e => agora - e.t0 < BATIDA.seg + BATIDA.some);
         montar(agora, pos, ativo && !parado);
         erros = 0;
     } catch (e) {
@@ -248,10 +249,12 @@ function montar(agora: number, pos: V3, correndo: boolean) {
     }
     // faíscas
     for (const e of estouros) {
-        const q = Math.min(15, Math.floor((agora - e.t0) / 750 * 16));
+        // pancada: já nasce no quadro mais forte (7), segura um instante e some recolhendo
+        const dtE = agora - e.t0, kE = Math.max(0, Math.min(1, (dtE - BATIDA.seg) / BATIDA.some));
+        const q = dtE < BATIDA.seg ? 7 : Math.min(15, 8 + Math.floor(kE * 8));
         const r = RECT.faiscas, cw = (r[2] - r[0]) / 4, chh = (r[3] - r[1]) / 4;
         const fr = [r[0] + (q % 4) * cw, r[3] - ((q >> 2) + 1) * chh, r[0] + (q % 4 + 1) * cw, r[3] - (q >> 2) * chh];
-        const s = S * 0.38 * e.esc * E;
+        const s = S * 0.38 * e.esc * E * (1.12 - 0.3 * kE);
         quad(sub(e.p, mul(camR, s)), mul(camR, 2 * s), mul(camU, s), fr, 1);
     }
     // vértices sobrando ficam no mesmo ponto, invisíveis; triângulos sobrando = 0,0,0
