@@ -1,4 +1,5 @@
 import "frida-il2cpp-bridge";
+import * as FX from "./fx";
 declare const console: { log(...a: any[]): void };
 
 /* ===== TT2 mod: Flash (v4) =====
@@ -33,13 +34,14 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v4 + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v5 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
 
-    let ultimo = 0, ultimoAng = 0, flashOn = false, velNormal = 0;
+    let ultimo = 0, ultimoAng = 0, flashOn = false, velNormal = 0, fxOk = false, medido: Il2Cpp.Object | null = null;
+    const forcaDe = (ms: number) => Math.max(0.3, Math.min(1, 1 - (ms - 80) / 520));
     let rastro: Il2Cpp.Object | null = null, chAtual: Il2Cpp.Object | null = null;
 
     function setRastro(ch: Il2Cpp.Object, ligado: boolean) {
@@ -68,12 +70,13 @@ Il2Cpp.perform(() => {
         flashOn = true; chAtual = ch;
         ch.field("moveSpeed").value = velNormal * CFG.velocidade;
         acelerarTweens(ch, CFG.velocidade);
-        setRastro(ch, true);
+        if (!fxOk) setRastro(ch, true);
         log(`Flash ligado (vel ${velNormal.toFixed(2)} -> ${(velNormal * CFG.velocidade).toFixed(2)})`);
     }
     function desligar(motivo: string) {
         if (!flashOn) return;
         flashOn = false;
+        if (fxOk && motivo.startsWith("toque")) FX.estouro();
         try { if (chAtual) { chAtual.field("moveSpeed").value = velNormal; acelerarTweens(chAtual, 1); setRastro(chAtual, false); } } catch (e) { log("desligar erro", e); }
         log("Flash desligado: " + motivo);
     }
@@ -95,8 +98,10 @@ Il2Cpp.perform(() => {
             if (novoDeslize) {
                 log(`deslize ang ${ang.toFixed(0)} (desde o anterior ${agora - ultimo} ms) flash=${flashOn} ${estado(this)}`);
                 if (!flashOn && agora - ultimo < CFG.janelaMs && angDiff(ang, ultimoAng) < CFG.tolAngulo) {
+                    FX.setForca(forcaDe(agora - ultimo));
                     try { ligar(this); log("depois de ligar: " + estado(this)); } catch (e) { log("ligar erro", e); }
                 } else if (flashOn) {
+                    if (agora - ultimo < CFG.janelaMs) FX.setForca(forcaDe(agora - ultimo));
                     try { const alvo = velNormal * CFG.velocidade; if (Math.abs(this.field<number>("moveSpeed").value - alvo) > 0.01) { this.field("moveSpeed").value = alvo; log("velocidade reposta"); } } catch (e) { log("repor erro", e); }
                 }
                 ultimo = agora; ultimoAng = ang;
@@ -120,7 +125,7 @@ Il2Cpp.perform(() => {
     };
     // personagem novo (troca de cena) começa no normal
     CityCharacter.method("Start").implementation = function (this: Il2Cpp.Object) {
-        flashOn = false; rastro = null; chAtual = null;
+        flashOn = false; rastro = null; chAtual = null; FX.limpar();
         return this.method("Start").invoke();
     };
 
@@ -131,6 +136,7 @@ Il2Cpp.perform(() => {
     // Padrão: música "A Noite Vai Brilhar" em todos os cenários, cenário aleatório.
     const ARQ_CFG = "/storage/emulated/0/Android/data/com.turner.ttgfigures2/files/tt2mod_config.json";
     const ARENA = { musica: "nbts", cenario: "aleatorio" } as { musica: string, cenario: string };
+    const ARENA_FX = { efeitos: true };
     try {
         const IOFile = Il2Cpp.corlib.class("System.IO.File");
         if (IOFile.method<boolean>("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
@@ -138,6 +144,8 @@ Il2Cpp.perform(() => {
             const j = JSON.parse(txt);
             if (typeof j.musica === "string") ARENA.musica = j.musica.toLowerCase();
             if (typeof j.cenario === "string") ARENA.cenario = j.cenario.toLowerCase();
+            if (j.efeitos === false) ARENA_FX.efeitos = false;
+            if (typeof j.tamanhoEfeitos === "number") FX.FXCFG.escala = j.tamanhoEfeitos;
             log("config lida:", JSON.stringify(ARENA));
         } else log("sem tt2mod_config.json; padrão:", JSON.stringify(ARENA));
     } catch (e) { log("config erro (usando padrão)", e); }
@@ -194,6 +202,18 @@ Il2Cpp.perform(() => {
         };
         log("gancho do chip de paralisia pronto");
     } catch (e) { log("gancho do chip erro", e); }
+
+
+    // ===== efeitos do Flash (raios, rastro, faíscas) =====
+    try {
+        if (ARENA_FX.efeitos) fxOk = FX.iniciar(log);
+        CityCharacter.method("LateUpdate").implementation = function (this: Il2Cpp.Object) {
+            const r = this.method("LateUpdate").invoke();
+            if (fxOk && chAtual && this.equals(chAtual)) FX.quadro(this, flashOn);
+            return r;
+        };
+        log("efeitos:", fxOk ? "ligados" : "desligados (usando o rastro antigo do jogo)");
+    } catch (e) { log("efeitos erro", e); }
 
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
 });
