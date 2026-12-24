@@ -760,6 +760,7 @@ function lodSync(v,convo){
  const l=g(v,'level')|0,x=g(v,'currentXP')|0;
  for(const f of ['winXPReceived','humanWinXPReceived','winStreakXPReceived'])if(v.meta.names.includes(f))st(v,f,0);
  const up=convo&&l>1&&l<=999&&x>=0&&x<lodNeed(l);/* fora disso o jogo não conseguiria igualar */st(v,'previousLevel',up?l-1:l);st(v,'previousXP',up?lodNeed(l-1)+x:x)}
+const fmtCode=c=>(c||'').replace(/(.{4})(?=.)/g,'$1-');
 function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName'));
  const opt=(l,id)=>`<select id="${id}" aria-label="palavra">${['',...l].map(w=>`<option>${esc(w)}</option>`).join('')}</select>`;
  $('pOn').innerHTML=`<p class="warn">Isto é a cópia guardada no aparelho do seu perfil online. Se o servidor guarda o próprio valor, ele pode sobrescrever ou ignorar o que você mudar aqui.</p>
@@ -768,7 +769,9 @@ function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName')
  <p class="note">O jogo monta o nome com 3 partes grudadas (palavra + palavra + final). Monte pelas listas oficiais ou escreva o que quiser acima.</p>
  <div class="row2">${opt(NW[0],'n1')}${opt(NW[1],'n2')}${opt(NW[2],'n3')}</div>
  <button id="nBuild">Usar as palavras escolhidas</button>
- <p class="note">ID do jogador: ${esc(S.P.d(g(v,'playerID')).txt)}</p></div>
+ <p class="note">Código de amizade: <b>${esc(fmtCode(S.P.d(g(v,'playerID')).txt))}</b></p>
+ <button id="o_newid">Gerar novo código de amizade</button>
+ <p class="note">Use numa cópia do save que você vai passar para outra pessoa. Dois celulares com o mesmo código se derrubam no online (pedidos de amizade somem e o status fica piscando). Também esvazia a lista de amigos e os pedidos dessa cópia. O progresso não muda.</p></div>
  ${brk?`<div class="panel"><h2>Ranqueado</h2><div class="row2">
  <label>Nível no online<input type="number" id="o_level" value="${g(v,'level')}"></label>
  <label>XP no online<input type="number" id="o_currentXP" value="${g(v,'currentXP')}"></label>
@@ -785,7 +788,13 @@ $('pOn').oninput=e=>{const v=S.P.byClass('PvpData')[0],id=e.target.id;
   if(f==='skillRating')st(v,'previousSkillRating',+e.target.value|0);if(f==='level'||f==='currentXP')lodSync(v,lodConvo)}};
 $('pOn').addEventListener('change',e=>{const id=e.target.id,v=S.P.byClass('PvpData')[0];
  if(id!=='o_convo')return;lodConvo=e.target.checked;lodSync(v,lodConvo);renderOn()});
-$('pOn').onclick=e=>{if(e.target.id==='o_replay'){const v=S.P.byClass('PvpData')[0];S.setIl(v,'triggeredConvosPlayed',[]);lodConvo=true;lodSync(v,true);renderOn();
+$('pOn').onclick=e=>{if(e.target.id==='o_newid'){const v=S.P.byClass('PvpData')[0];
+  /* mesmo formato do jogo (FriendCodeGenerator): 12 caracteres de 0-9 e A-Z */
+  const CS='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ',r=crypto.getRandomValues(new Uint8Array(12));let c='';for(const x of r)c+=CS[x%36];
+  S.P.d(g(v,'playerID')).txt=c;
+  for(const f of ['friends','friendRequests','battleRequests','pendingRemovedFriends'])if(v.meta.names.includes(f)){const L=S.P.d(g(v,f));if(L&&L.values){st(L,'_size',0);st(L,'_version',g(L,'_version')+1)}}
+  renderOn();say('Código novo: '+fmtCode(c)+'. Baixe o save para levar ao jogo.');return}
+ if(e.target.id==='o_replay'){const v=S.P.byClass('PvpData')[0];S.setIl(v,'triggeredConvosPlayed',[]);lodConvo=true;lodSync(v,true);renderOn();
   say('As conversas da Legião vão passar de novo. Baixe o save para levar ao jogo.');return}
  if(e.target.id!=='nBuild')return;const n=$('n1').value+$('n2').value+$('n3').value;if(!n)return say('Escolha as palavras.');
  $('o_name').value=n;S.P.d(g(S.P.byClass('PvpData')[0],'playerName')).txt=n;say('Nome: '+n)};
@@ -906,7 +915,7 @@ const UI_L=[
 ['história','story','historia'],['ativa','active','activa'],['alterada','changed','cambiada'],
 ['Torneios vencidos','Tournaments won','Torneos ganados'],
 ['Isto é a cópia guardada no aparelho do seu perfil online. Se o servidor guarda o próprio valor, ele pode sobrescrever ou ignorar o que você mudar aqui.','This is the copy of your online profile stored on the device. If the server keeps its own value, it may overwrite or ignore what you change here.','Esta es la copia de tu perfil en línea guardada en el dispositivo. Si el servidor guarda su propio valor, puede sobrescribir o ignorar lo que cambies aquí.'],
-['Nome no online','Online name','Nombre en línea'],['Nome (texto livre)','Name (free text)','Nombre (texto libre)'],
+['Nome no online','Online name','Nombre en línea'],['Código de amizade:','Friend code:','Código de amistad:'],['Gerar novo código de amizade','Generate new friend code','Generar nuevo código de amistad'],['Use numa cópia do save que você vai passar para outra pessoa. Dois celulares com o mesmo código se derrubam no online (pedidos de amizade somem e o status fica piscando). Também esvazia a lista de amigos e os pedidos dessa cópia. O progresso não muda.','Use it on a copy of the save you will give to someone else. Two phones with the same code knock each other off online (friend requests vanish and the status keeps flickering). It also empties the friend list and requests of that copy. Progress does not change.','Úsalo en una copia de la partida que vas a pasar a otra persona. Dos móviles con el mismo código se desconectan entre sí en línea (las solicitudes de amistad desaparecen y el estado parpadea). También vacía la lista de amigos y las solicitudes de esa copia. El progreso no cambia.'],['Nome (texto livre)','Name (free text)','Nombre (texto libre)'],
 ['O jogo monta o nome com 3 partes grudadas (palavra + palavra + final). Monte pelas listas oficiais ou escreva o que quiser acima.','The game builds the name from 3 parts stuck together (word + word + ending). Build it from the official lists or type whatever you want above.','El juego arma el nombre con 3 partes pegadas (palabra + palabra + final). Ármalo con las listas oficiales o escribe lo que quieras arriba.'],
 ['palavra','word','palabra'],['Usar as palavras escolhidas','Use the chosen words','Usar las palabras elegidas'],
 ['Ranqueado','Ranked','Clasificatoria'],['Nível no online','Online level','Nivel en línea'],['XP no online','Online XP','XP en línea'],
