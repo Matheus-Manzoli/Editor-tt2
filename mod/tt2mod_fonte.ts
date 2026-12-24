@@ -35,7 +35,7 @@ function count(col: any): number {
 
 Il2Cpp.perform(() => {
     try { logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a"); } catch (e) { }
-    log("===== mod Flash v6.0 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log("===== mod Flash v6.0 (efeitos) + Arena v1 + Chip v1 + Chat v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
 
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
@@ -280,6 +280,66 @@ Il2Cpp.perform(() => {
         };
         log("efeitos: vão iniciar no primeiro quadro da cidade");
     } catch (e) { log("efeitos erro", e); }
+
+    // ===== Online: chat dos amigos (pedidos de amizade, convites de batalha, status online) =====
+    // Bug do jogo: TT2NetChat só olha se o ChatClient EXISTE, não se está conectado. Quando a conexão cai
+    // (app em segundo plano, troca de rede, voltar para a tela de título) ele nunca reconecta, e os pedidos
+    // e o status "online" somem até fechar o jogo. Além disso só conectava depois da 1ª partida online.
+    // Correção: a cada poucos segundos, se o chat caiu ou nunca conectou, cria um cliente novo e conecta.
+    // tt2mod_config.json: "chat": false desliga.
+    try {
+        let chatLigado = true;
+        try {
+            const IOF = Il2Cpp.corlib.class("System.IO.File");
+            if (IOF.method<boolean>("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
+                const j = JSON.parse(IOF.method<Il2Cpp.String>("ReadAllText", 1).invoke(Il2Cpp.string(ARQ_CFG)).content || "{}");
+                if (j.chat === false) chatLigado = false;
+            }
+        } catch (e) { }
+        const Chat = img.class("TT2NetChat");
+        const PlayerC = img.class("Player");
+        const num = (v: any): number => typeof v === "number" ? v : Number((v as Il2Cpp.ValueType).field("value__").value);
+        const NOME_ESTADO = ["Uninitialized", "ConnectingToNameServer", "ConnectedToNameServer", "Authenticating", "Authenticated",
+            "DisconnectingFromNameServer", "ConnectingToFrontEnd", "ConnectedToFrontEnd", "DisconnectingFromFrontEnd",
+            "QueuedComingFromFrontEnd", "Disconnecting", "Disconnected"];
+        let proxima = 0, falhas = 0, ultimoEstado = -2, desdeInicio = 0;
+        const meuId = (): string | null => {
+            try {
+                const pl = PlayerC.method<Il2Cpp.Object>("get_instance").invoke();
+                if (!pl || pl.isNull()) return null;
+                const pv = pl.method<Il2Cpp.Object>("get_pvpData").invoke();
+                if (!pv || pv.isNull()) return null;
+                const id = pv.field<Il2Cpp.String>("playerID").value;
+                const t = id && !id.isNull() ? id.content : null;
+                return t && t.length > 3 ? t : null;
+            } catch (e) { return null; }
+        };
+        if (chatLigado) Chat.method("Update").implementation = function (this: Il2Cpp.Object) {
+            const r = this.method("Update").invoke();
+            const agora = Date.now();
+            if (agora < proxima) return r;
+            proxima = agora + 3000;
+            try {
+                const cc = this.field<Il2Cpp.Object>("chatClient").value;
+                const estado = (!cc || cc.isNull()) ? -1 : num(cc.method("get_State").invoke());
+                if (estado !== ultimoEstado) { log("chat: estado", estado < 0 ? "sem cliente" : NOME_ESTADO[estado] || estado); ultimoEstado = estado; desdeInicio = agora; }
+                if (estado === 7) { falhas = 0; return r; }                 // ConnectedToFrontEnd = tudo certo
+                const caiu = estado === 11 || estado === -1 || (estado === 0 && agora - desdeInicio > 15000);
+                if (!caiu) return r;                                       // ainda conectando
+                const id = meuId();
+                if (!id) return r;                                         // save ainda não carregou
+                const espera = Math.min(60000, 3000 * Math.pow(2, falhas));
+                if (falhas > 0 && agora - desdeInicio < espera) return r;
+                falhas++;
+                log(`chat: reconectando (tentativa ${falhas}) como ${id}`);
+                this.field("chatClient").value = NULL;                      // senão o Connect do jogo não faz nada
+                this.method("Connect").invoke(Il2Cpp.string(id));
+                desdeInicio = agora;
+            } catch (e) { log("chat: erro", e); }
+            return r;
+        };
+        log("chat dos amigos:", chatLigado ? "reconexão automática ligada" : "desligado pela config");
+    } catch (e) { log("chat erro", e); }
 
     log("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
 });

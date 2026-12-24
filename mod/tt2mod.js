@@ -3873,7 +3873,7 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       logFile = new File(Il2Cpp.application.dataPath + "/tt2mod.log", "a");
     } catch (e) {
     }
-    log2("===== mod Flash v6.0 (efeitos) + Arena v1 + Chip v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
+    log2("===== mod Flash v6.0 (efeitos) + Arena v1 + Chip v1 + Chat v1 carregado. Unity", Il2Cpp.unityVersion, "log em", Il2Cpp.application.dataPath);
     const img = Il2Cpp.domain.assembly("Assembly-CSharp").image;
     const CityCharacter = img.class("CityCharacter");
     const CityController = img.class("CityController");
@@ -4187,6 +4187,84 @@ ${this.isEnum ? `enum` : this.isStruct ? `struct` : this.isInterface ? `interfac
       log2("efeitos: v\xE3o iniciar no primeiro quadro da cidade");
     } catch (e) {
       log2("efeitos erro", e);
+    }
+    try {
+      let chatLigado = true;
+      try {
+        const IOF = Il2Cpp.corlib.class("System.IO.File");
+        if (IOF.method("Exists").invoke(Il2Cpp.string(ARQ_CFG))) {
+          const j = JSON.parse(IOF.method("ReadAllText", 1).invoke(Il2Cpp.string(ARQ_CFG)).content || "{}");
+          if (j.chat === false) chatLigado = false;
+        }
+      } catch (e) {
+      }
+      const Chat = img.class("TT2NetChat");
+      const PlayerC = img.class("Player");
+      const num = (v) => typeof v === "number" ? v : Number(v.field("value__").value);
+      const NOME_ESTADO = [
+        "Uninitialized",
+        "ConnectingToNameServer",
+        "ConnectedToNameServer",
+        "Authenticating",
+        "Authenticated",
+        "DisconnectingFromNameServer",
+        "ConnectingToFrontEnd",
+        "ConnectedToFrontEnd",
+        "DisconnectingFromFrontEnd",
+        "QueuedComingFromFrontEnd",
+        "Disconnecting",
+        "Disconnected"
+      ];
+      let proxima = 0, falhas = 0, ultimoEstado = -2, desdeInicio = 0;
+      const meuId = () => {
+        try {
+          const pl = PlayerC.method("get_instance").invoke();
+          if (!pl || pl.isNull()) return null;
+          const pv = pl.method("get_pvpData").invoke();
+          if (!pv || pv.isNull()) return null;
+          const id = pv.field("playerID").value;
+          const t = id && !id.isNull() ? id.content : null;
+          return t && t.length > 3 ? t : null;
+        } catch (e) {
+          return null;
+        }
+      };
+      if (chatLigado) Chat.method("Update").implementation = function() {
+        const r = this.method("Update").invoke();
+        const agora = Date.now();
+        if (agora < proxima) return r;
+        proxima = agora + 3e3;
+        try {
+          const cc = this.field("chatClient").value;
+          const estado2 = !cc || cc.isNull() ? -1 : num(cc.method("get_State").invoke());
+          if (estado2 !== ultimoEstado) {
+            log2("chat: estado", estado2 < 0 ? "sem cliente" : NOME_ESTADO[estado2] || estado2);
+            ultimoEstado = estado2;
+            desdeInicio = agora;
+          }
+          if (estado2 === 7) {
+            falhas = 0;
+            return r;
+          }
+          const caiu = estado2 === 11 || estado2 === -1 || estado2 === 0 && agora - desdeInicio > 15e3;
+          if (!caiu) return r;
+          const id = meuId();
+          if (!id) return r;
+          const espera = Math.min(6e4, 3e3 * Math.pow(2, falhas));
+          if (falhas > 0 && agora - desdeInicio < espera) return r;
+          falhas++;
+          log2(`chat: reconectando (tentativa ${falhas}) como ${id}`);
+          this.field("chatClient").value = NULL;
+          this.method("Connect").invoke(Il2Cpp.string(id));
+          desdeInicio = agora;
+        } catch (e) {
+          log2("chat: erro", e);
+        }
+        return r;
+      };
+      log2("chat dos amigos:", chatLigado ? "reconex\xE3o autom\xE1tica ligada" : "desligado pela config");
+    } catch (e) {
+      log2("chat erro", e);
     }
     log2("ganchos prontos: Move, MoveToTappedPoint, HandleSingleTap, Start");
   });
