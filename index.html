@@ -752,6 +752,14 @@ $('pHis').onclick=e=>{const b=e.target.closest('button');if(!b)return;
  else TOUR.forEach(n=>h[1]==='1'?tDraft.add(n):tDraft.delete(n));renderHis()};
 
 /* ---------- online ---------- */
+/* tabela de níveis da Legião (OBB): [até o nível, XP que cada nível pede]; o jogo só tem dados até o 999 */
+const LOD_XP=[[2,100],[4,110],[5,120],[8,175],[9,180],[10,215],[14,250],[15,280],[18,315],[19,325],[20,400],[24,415],[25,430],[28,450],[29,475],[30,490],[35,500],[38,515],[40,550],[45,600],[48,625],[49,650],[50,700],[54,715],[55,725],[58,730],[59,740],[64,750],[69,760],[79,775],[999,800]];
+const lodNeed=l=>LOD_XP.find(x=>l<=x[0])[1];
+/* o balão da Legião abre quando level/currentXP ≠ previousLevel/previousXP. Com conversas: fica um nível atrás com a barra cheia, o jogo sobe um nível sozinho e os valores se igualam. */
+function lodSync(v,convo){
+ const l=g(v,'level')|0,x=g(v,'currentXP')|0;
+ for(const f of ['winXPReceived','humanWinXPReceived','winStreakXPReceived'])if(v.meta.names.includes(f))st(v,f,0);
+ const up=convo&&l>1&&l<=999&&x>=0&&x<lodNeed(l);/* fora disso o jogo não conseguiria igualar */st(v,'previousLevel',up?l-1:l);st(v,'previousXP',up?lodNeed(l-1)+x:x)}
 function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName'));
  const opt=(l,id)=>`<select id="${id}" aria-label="palavra">${['',...l].map(w=>`<option>${esc(w)}</option>`).join('')}</select>`;
  $('pOn').innerHTML=`<p class="warn">Isto é a cópia guardada no aparelho do seu perfil online. Se o servidor guarda o próprio valor, ele pode sobrescrever ou ignorar o que você mudar aqui.</p>
@@ -767,17 +775,17 @@ function renderOn(){const v=S.P.byClass('PvpData')[0],nm=S.P.d(g(v,'playerName')
  <label>Pontos do ranqueado (0 a 5000)<input type="number" id="o_skillRating" value="${g(v,'skillRating')}"></label>
  <label>Sequência de vitórias<input type="number" id="o_currentWinStreak" value="${g(v,'currentWinStreak')}"></label></div>
  <label class="list" style="margin-top:10px"><label><input type="checkbox" id="o_convo" ${lodConvo?'checked':''}> Mostrar as conversas da história ao subir de nível</label></label>
- <p class="note">${lodConvo?'Ligado: ao entrar na Legião do Mal, o jogo faz a subida de nível do nível antigo até o novo e passa as conversas de cada nível alcançado.':'Desligado: o nível novo já entra como visto, sem a subida de nível nem as conversas.'}</p>
+ <p class="note">${lodConvo?'Ligado: na próxima vez que entrar na Legião do Mal, o balão do XP aparece uma vez, o jogo sobe o último nível e passa as conversas que faltam até o seu nível. Funciona do nível 2 ao 999.':'Desligado: o nível novo já entra como visto, sem a subida de nível nem as conversas.'}</p>
  <button id="o_replay">Rever todas as conversas da Legião</button>
- <p class="note">Marca as conversas da Legião como não vistas e volta o nível antigo para 1. Na próxima vez que entrar na Legião do Mal, elas passam todas de novo, em ordem.</p>
+ <p class="note">Marca as conversas da Legião como não vistas. Na próxima vez que entrar na Legião do Mal, passam de novo todas as conversas até o seu nível, em ordem.</p>
  </div>`:''}`}
 $('pOn').oninput=e=>{const v=S.P.byClass('PvpData')[0],id=e.target.id;
  if(id==='o_name'){S.P.d(g(v,'playerName')).txt=e.target.value;return}
  if(id.startsWith('o_')){const f=id.slice(2);st(v,f,+e.target.value|0);
-  if(f==='level'&&!lodConvo)st(v,'previousLevel',+e.target.value|0);if(f==='skillRating')st(v,'previousSkillRating',+e.target.value|0);if(f==='currentXP'&&!lodConvo)st(v,'previousXP',+e.target.value|0)}};
-$('pOn').addEventListener('change',e=>{if(e.target.id!=='o_convo')return;lodConvo=e.target.checked;const v=S.P.byClass('PvpData')[0];
- if(!lodConvo){st(v,'previousLevel',g(v,'level'));st(v,'previousXP',g(v,'currentXP'))}renderOn()});
-$('pOn').onclick=e=>{if(e.target.id==='o_replay'){const v=S.P.byClass('PvpData')[0];S.setIl(v,'triggeredConvosPlayed',[]);st(v,'previousLevel',1);st(v,'previousXP',0);
+  if(f==='skillRating')st(v,'previousSkillRating',+e.target.value|0);if(f==='level'||f==='currentXP')lodSync(v,lodConvo)}};
+$('pOn').addEventListener('change',e=>{const id=e.target.id,v=S.P.byClass('PvpData')[0];
+ if(id!=='o_convo')return;lodConvo=e.target.checked;lodSync(v,lodConvo);renderOn()});
+$('pOn').onclick=e=>{if(e.target.id==='o_replay'){const v=S.P.byClass('PvpData')[0];S.setIl(v,'triggeredConvosPlayed',[]);lodConvo=true;lodSync(v,true);renderOn();
   say('As conversas da Legião vão passar de novo. Baixe o save para levar ao jogo.');return}
  if(e.target.id!=='nBuild')return;const n=$('n1').value+$('n2').value+$('n3').value;if(!n)return say('Escolha as palavras.');
  $('o_name').value=n;S.P.d(g(S.P.byClass('PvpData')[0],'playerName')).txt=n;say('Nome: '+n)};
@@ -904,10 +912,10 @@ const UI_L=[
 ['Ranqueado','Ranked','Clasificatoria'],['Nível no online','Online level','Nivel en línea'],['XP no online','Online XP','XP en línea'],
 ['Pontos do ranqueado (0 a 5000)','Ranked points (0 to 5000)','Puntos de clasificatoria (0 a 5000)'],['Sequência de vitórias','Win streak','Racha de victorias'],
 ['Mostrar as conversas da história ao subir de nível','Show the story conversations when leveling up','Mostrar las conversaciones de la historia al subir de nivel'],
-['Ligado: ao entrar na Legião do Mal, o jogo faz a subida de nível do nível antigo até o novo e passa as conversas de cada nível alcançado.','On: when you enter the Legion of Doom, the game levels you up from the old level to the new one and plays the conversations of every level reached.','Activado: al entrar en la Legión del Mal, el juego sube de nivel desde el nivel antiguo hasta el nuevo y pasa las conversaciones de cada nivel alcanzado.'],
+['Ligado: na próxima vez que entrar na Legião do Mal, o balão do XP aparece uma vez, o jogo sobe o último nível e passa as conversas que faltam até o seu nível. Funciona do nível 2 ao 999.','On: next time you enter the Legion of Doom, the XP window shows once, the game gives you the last level-up and plays the conversations you have not seen up to your level. Works from level 2 to 999.','Activado: la próxima vez que entres en la Legión del Mal, la ventana de XP sale una vez, el juego sube el último nivel y pasa las conversaciones que faltan hasta tu nivel. Funciona del nivel 2 al 999.'],
 ['Desligado: o nível novo já entra como visto, sem a subida de nível nem as conversas.','Off: the new level counts as already seen, with no level-up or conversations.','Desactivado: el nivel nuevo cuenta como ya visto, sin subida de nivel ni conversaciones.'],
 ['Rever todas as conversas da Legião','Watch all Legion conversations again','Volver a ver todas las conversaciones de la Legión'],
-['Marca as conversas da Legião como não vistas e volta o nível antigo para 1. Na próxima vez que entrar na Legião do Mal, elas passam todas de novo, em ordem.','Marks the Legion conversations as unseen and sets the old level back to 1. Next time you enter the Legion of Doom, they all play again, in order.','Marca las conversaciones de la Legión como no vistas y vuelve el nivel antiguo a 1. La próxima vez que entres en la Legión del Mal, pasarán todas otra vez, en orden.'],
+['Marca as conversas da Legião como não vistas. Na próxima vez que entrar na Legião do Mal, passam de novo todas as conversas até o seu nível, em ordem.','Marks the Legion conversations as unseen. Next time you enter the Legion of Doom, all the conversations up to your level play again, in order.','Marca las conversaciones de la Legión como no vistas. La próxima vez que entres en la Legión del Mal, pasarán otra vez todas las conversaciones hasta tu nivel, en orden.'],
 ['As conversas da Legião vão passar de novo. Baixe o save para levar ao jogo.','The Legion conversations will play again. Download the save to take it to the game.','Las conversaciones de la Legión pasarán otra vez. Descarga la partida para llevarla al juego.'],
 /* avisos */
 ['Não consegui ler esse arquivo.','Couldn\'t read that file.','No pude leer ese archivo.'],
