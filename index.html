@@ -605,7 +605,6 @@ function drawBulk(){CUR=null;const t=bulk.t||preset(bulk.p||'pv',bulk.level);bul
  <div class="sec"><h3>Favoritos</h3><div class="row2"><button id="bFavOn">♥ Favoritar os ${sel.size}</button><button id="bFavOff">Tirar dos favoritos</button></div></div>
  <div class="sec"><h3>Duplicar ou excluir</h3><div class="row2"><button id="bDup">Duplicar os ${sel.size}</button><button id="bDel" style="background:#fff;color:var(--red);border-color:var(--red)">Excluir os ${sel.size}</button></div>
  <p class="note">Duplicar cria uma cópia de cada um com a mesma evolução. Excluir apaga do save (pede para tocar de novo para confirmar).</p></div>
- <button id="bAll" style="background:var(--pink);color:#fff;width:100%;margin-top:14px;min-height:52px;font-size:17px">Aplicar tudo nos ${sel.size} (nível e melhorias, douradas${bulk.chip!==-2?' e chip':''})</button>
  <div class="sec"><h3>Chip</h3>${chipGrid(null,bulk.chip,'bc')}
  <p class="note">${brk?'Modo quebrado: o chip vai em todos, mesmo se a classe não bater.':'Só entra nos bonecos que o jogo aceita (classe certa, habilidade exigida pelo chip) e de nível 10 ou mais. Os outros são pulados. Ligue o Modo quebrado para forçar.'}</p>
  <button id="bApplyChip" style="background:var(--pink);color:#fff;width:100%">Aplicar chip nos ${sel.size}</button></div>`}
