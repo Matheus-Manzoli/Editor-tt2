@@ -465,7 +465,9 @@ class Save{
  starsDone(){return STARS.filter((x,i)=>this.getInt('starfish'+(i+1)+'BwanaEnable')===1).length}
  openStars(){const day=Math.max(0,g(this.pd,'currentDay')|0);STARS.forEach((ids,i)=>{const k='starfish'+(i+1)+'Bwana';
   if(this.getInt(k+'Enable')!==1||this.getInt(k)===null)this.setInt(k,day);this.setInt(k+'Enable',1);
-  for(const id of ids){const v=this.getInt(id);if(v===null||v<0)this.setInt(id,day)}})}
+  for(const id of ids){const v=this.getInt(id);if(v===null||v<0)this.setInt(id,day)}});
+  /* é esta chave que deixa o caminho até a ilha andável (StarFishPath.Start → ShowBeachTournament); o jogo grava ela quando passa a animação da 7ª estrela */
+  this.setInt('StarFishPathAnimation',1)}
  /* tutoriais (lista tirada do jogo: CoreGameTutorial.Step + Tutorial_* em Data/Tutorials + TutorialBase) */
  tutDone(){return TUT_NEW.filter(t=>this.getInt(t+'_Complete')===1).length+TUT_OLD.filter(t=>this.getInt(t+'_Complete')===1).length}
  skipTutorials(){for(const t of[...TUT_OLD,...TUT_NEW,...TUT_STEP])this.setInt(t+'_Complete',1);for(const k of TUT_INT)this.setInt(k,1);
