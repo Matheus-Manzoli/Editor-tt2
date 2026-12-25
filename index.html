@@ -270,7 +270,16 @@ const UP={hp:[1,2,3,4,5,6,30,31,32,33,57,58,59,60,61,62,63,64,65,66],atk:[7,8,9,
 const STATS=['hp','atk','spd','luck','dodge'];
 const SN={hp:'Vida',atk:'Poder',spd:'Velocidade',luck:'Sorte',dodge:'Esquiva'};
 const SNOTE={spd:'não aparece na tela do boneco; o ícone de vento no jogo é a Esquiva'};
-const capStat=(s,lv,brk)=>brk?UP[s].length:Math.min(UP[s].length,Math.ceil(choices(lv)/2));
+/* teto de cada atributo por boneco (CharacterDefinition + LevelTable do jogo): cada melhoria soma AMT; o jogo só oferece a melhoria
+   enquanto base+offset < máximo, e corta o valor no máximo. Por isso o nº de melhorias úteis muda de boneco pra boneco. */
+const AMT={hp:10,atk:1,spd:1,luck:3,dodge:3};
+const FA={"0":10,"27":7,"26":12,"22":11,"45":8,"24":9,"42":7,"8":14,"9":11,"39":7,"58":11,"55":9,"38":5,"25":9,"41":10,"30":9,"65":11,"10":13,"53":8,"13":8,"48":9,"56":10,"52":7,"34":12,"79":14,"11":7,"81":8,"64":8,"35":11,"40":8,"49":7,"29":8,"57":11,"19":14,"61":14,"76":12,"12":9,"54":6,"33":11,"2":8,"78":9,"60":10,"44":11,"77":9,"50":5,"62":12,"63":8,"47":12,"51":11,"43":7,"59":9,"80":14,"7":8,"23":7,"1":13,"20":11,"28":14,"46":9,"31":12,"86":9,"85":11,"84":10,"89":11,"83":6,"87":13,"88":14,"131":13,"107":12,"128":8,"124":8,"125":10,"118":12,"97":12,"109":11,"115":10,"101":8,"126":10,"121":13,"105":10,"112":14,"116":10,"99":8,"113":9,"106":10,"96":6,"92":8,"93":10,"108":14,"111":10,"123":8,"130":10,"127":10,"100":10,"119":12,"122":12,"91":8,"90":9,"104":10,"98":10,"110":10,"129":9,"94":9};
+const FMX={"82":[50,20,50,30,30],"78":[120,25,50,40,30]};
+const stInfo=(u,s)=>{const i=STATS.indexOf(s),b=(FB[u]||[20,0,0,10,10])[i],mx=(FMX[u]||[120,25,50,30,30])[i],off=s==='atk'?(FA[u]||0):0;return{b,off,mx}};
+const figCap=(u,s)=>{if(u==null)return UP[s].length;const{b,off,mx}=stInfo(u,s);return Math.max(0,Math.min(UP[s].length,Math.ceil((mx-b-off)/AMT[s])))};
+const statVal=(u,s,t)=>{const{b,off,mx}=stInfo(u,s);return Math.min(b+AMT[s]*t,mx-off)+off};
+let CUR=null;/* boneco aberto na ficha (null na edição em massa) */
+const capStat=(s,lv,brk,u=CUR)=>brk?UP[s].length:Math.min(UP[s].length,Math.ceil(choices(lv)/2),figCap(u,s));
 const SV={hp:10,atk:1,spd:1,luck:3,dodge:3};
 const TIER={hp:'hitPointsTier',atk:'attackTier',spd:'speedTier',luck:'luckTier',dodge:'dodgeTier'};
 const BASE={hp:'hitPoints',atk:'attack',spd:'speed',luck:'luck',dodge:'dodge'};
@@ -362,10 +371,13 @@ class Save{
  
  /* refaz nível + melhorias. Regra do jogo: a mesma melhoria nunca sai duas vezes seguidas (no máx. metade das escolhas). */
  applyFig(c,level,tiers,brk){const left={...tiers},sel=[],used={hp:0,atk:0,spd:0,luck:0,dodge:0};let last=null;
+  const u=g(c,'characterUID'),cap=s=>brk?UP[s].length:figCap(u,s);
   for(const[lv,,ch,forced]of LV){if(lv>level)break;if(lv===1)continue;sel.push(...forced);
-   if(ch){let best=null;for(const s of STATS)if(left[s]>0&&s!==last&&used[s]<UP[s].length&&(!best||left[s]>left[best]))best=s;
+   if(ch){let best=null;for(const s of STATS)if(left[s]>0&&s!==last&&used[s]<cap(s)&&(!best||left[s]>left[best]))best=s;
     if(!best&&brk&&last&&left[last]>0&&used[last]<UP[last].length)best=last;
-    if(best){left[best]--;sel.push(UP[best][used[best]++]);last=best}}}
+    /* o jogo sempre dá uma melhoria: se a escolhida já bateu no teto deste boneco, vai para outra */
+    if(!best&&!brk)for(const s of['hp','atk','dodge','luck','spd'])if(s!==last&&used[s]<cap(s)){best=s;break}
+    if(best){if(left[best]>0)left[best]--;sel.push(UP[best][used[best]++]);last=best}}}
   if(brk)for(const s of STATS)while(left[s]>0&&used[s]<UP[s].length){left[s]--;sel.push(UP[s][used[s]++])}
   for(const s of STATS)st(c,TIER[s],used[s]);
   this.setIl(c,'selectedRewards',sel);
@@ -488,7 +500,9 @@ const COL={hp:'#e53935',atk:'#ff8f00',spd:'#00bcd4',luck:'#00b248',dodge:'#9c27b
 const VIS=STATS.filter(s=>s!=='spd');
 const PRE={pv:['Poder + Vida',['hp','atk']],vd:['Vida + Esquiva',['hp','dodge']],vl:['Vida + Sorte',['hp','luck']],eq:['Equilibrado',VIS]};
 const preset=(k,lv)=>{const cap=brk?Math.max(16,choices(lv)):choices(lv),t={hp:0,atk:0,spd:0,luck:0,dodge:0},ss=PRE[k][1];let i=0,n=cap,guard=0;
- while(n>0&&guard++<500){const s=ss[i++%ss.length];if(t[s]<capStat(s,lv,brk)){t[s]++;n--}else if(ss.every(x=>t[x]>=capStat(x,lv,brk)))break}return t};
+ while(n>0&&guard++<500){const s=ss[i++%ss.length];if(t[s]<capStat(s,lv,brk)){t[s]++;n--}else if(ss.every(x=>t[x]>=capStat(x,lv,brk)))break}
+ /* como no jogo: se os escolhidos bateram no teto, as escolhas que sobram vão para outro atributo */
+ for(const s of['hp','atk','dodge','luck'])while(n>0&&t[s]<capStat(s,lv,brk)){t[s]++;n--}return t};
 const fdef=c=>FN[g(c,'characterUID')]||[g(c,'characterUID'),'Figura '+g(c,'characterUID'),1,0,0];
 /* regras do jogo (ModChipScreen.IsModChipValid): classe, tipo de habilidade e habilidade roxa com carga */
 const CHR={6:'cast',15:'cast',30:'heal'};const CHRN={cast:'só bonecos com habilidade roxa que carrega',heal:'só bonecos com habilidade de cura'};
@@ -500,7 +514,7 @@ const chipOk=(c,u)=>!chipWhy(c,u);
 const chipTag=ch=>ch[3]>=0?'só '+CLN[ch[3]]:CHR[ch[0]]?CHRN[CHR[ch[0]]]:'';
 const pic=(k,u,sz,cls)=>`<img src="${IMG(k,u)}" alt="" width="${sz}" height="${sz}" class="${cls||''}" loading="lazy" onerror="this.style.visibility='hidden'">`;
 const usedOf=t=>STATS.reduce((a,s)=>a+t[s],0);
-const baseLine=u=>{const b=FB[u];return b?`Status do boneco (fixo do jogo): Vida ${b[0]} · Sorte ${b[3]}% · Esquiva ${b[4]}%`:''};
+const baseLine=u=>{const b=FB[u];return b?`Status iniciais do boneco: Vida ${b[0]} · Poder ${b[1]+(FA[u]||0)} · Sorte ${b[3]}% · Esquiva ${b[4]}%`:''};
 let sel=new Set(),ff='all';
 $('q').oninput=renderFigs;
 $('ffl').onclick=e=>{const b=e.target.closest('button');if(!b)return;ff=b.dataset.ff;[...$('ffl').children].forEach(x=>x.setAttribute('aria-pressed',x===b));renderFigs()};
@@ -555,13 +569,13 @@ const moda=a=>{const n={};let b=a[0];for(const x of a){n[x]=(n[x]||0)+1;if(n[x]>
 $('bulkBtn').onclick=()=>{if(!sel.size){say('Marque a caixinha dos bonecos que quer editar (ou "Selecionar todos").');return}
  /* começa sem nada marcado: nível e douradas = o que a maioria dos selecionados já tem, melhorias zeradas */
  const cs=selChars();bulk={level:moda(cs.map(c=>g(c,'level'))),t:{hp:0,atk:0,spd:0,luck:0,dodge:0},p:'',sr:moda(cs.map(c=>g(c,'shinyRank'))),chip:-2};openPanel(drawBulk)};
-function statRows(t,lv,attr){return VIS.map(s=>`<div class="st"><span>${SN[s]}${SNOTE[s]?`<small style="display:block;color:var(--mut);font-size:12px;line-height:1.2">${SNOTE[s]}</small>`:''}</span><button data-${attr}="${s}" data-d="-1" aria-label="menos ${SN[s]}">−</button>
+function statRows(t,lv,attr){return VIS.map(s=>`<div class="st"><span>${SN[s]}${CUR!=null&&!brk?` <b style="color:${COL[s]}">${statVal(CUR,s,t[s])}${s==='luck'||s==='dodge'?'%':''}</b><small style="color:var(--mut)">/${stInfo(CUR,s).mx}</small>`:''}${SNOTE[s]?`<small style="display:block;color:var(--mut);font-size:12px;line-height:1.2">${SNOTE[s]}</small>`:''}</span><button data-${attr}="${s}" data-d="-1" aria-label="menos ${SN[s]}">−</button>
   <span class="v">${t[s]}<small>máx ${capStat(s,lv,brk)}</small></span><button data-${attr}="${s}" data-d="1" aria-label="mais ${SN[s]}">+</button>
   <span class="meter"><b style="width:${t[s]/Math.max(1,capStat(s,lv,brk))*100}%;background:${COL[s]}"></b></span></div>`).join('')}
 function ptsLine(t,lv){const cap=choices(lv),u=usedOf(t);
  if(brk)return `<div class="pts">Melhorias: ${u} (modo quebrado, sem limite de escolhas)</div>`;
  return `<div class="pts ${u!==cap?'over':''}">Melhorias: ${u} de ${cap}${u<cap?` · faltam ${cap-u}`:u>cap?` · sobrando ${u-cap}`:' ✓'}</div>`}
-function drawBulk(){const t=bulk.t||preset(bulk.p||'pv',bulk.level);bulk.t=t;
+function drawBulk(){CUR=null;const t=bulk.t||preset(bulk.p||'pv',bulk.level);bulk.t=t;
  $('sheetIn').innerHTML=`<div class="tb" style="justify-content:space-between"><h2>${sel.size} bonecos selecionados</h2><button id="close">Fechar</button></div>
  <div class="sec"><h3>Nível e melhorias</h3>
  <div class="lvrow"><span>Nível</span><input type="range" id="blv" min="1" max="20" value="${bulk.level}" aria-label="Nível"><b>${bulk.level}</b></div>
@@ -584,12 +598,12 @@ const clampB=(s,v)=>{v=parseInt(String(v).replace(/[^0-9-]/g,''));if(isNaN(v)||v
 function openSheet(c){panel=null;openFig=c;const f=fdef(c);
  if(!draft||draft.c!==c)draft={c,level:g(c,'level'),t:{...tiersOf(c),spd:0},rp:g(c,'repaintColorID'),rpu:new Set(S.il(c,'repaintColorsUnlocked')),sr:g(c,'shinyRank'),chip:g(c,'modChipUID'),base:Object.fromEntries(STATS.map(s=>[s,g(c,BASE[s])]))};
  $('sheet').className='r'+f[4];$('sheet').classList.remove('hide');drawSheet()}
-function drawSheet(){const c=draft.c,f=fdef(c),cOk=chipOk(c,draft.chip),ok=validT(draft.t,draft.level);
+function drawSheet(){const c=draft.c,f=fdef(c);CUR=f[0];const cOk=chipOk(c,draft.chip),ok=validT(draft.t,draft.level);
  $('sheetIn').innerHTML=`
  <div class="tb" style="justify-content:space-between;flex-wrap:nowrap"><div class="fh">${pic('fig',f[0],72,'pt')}<div><h2>${esc(f[1])}</h2><p class="note" style="margin:0">${CLN[CL[f[0]]??6]} · boneco nº ${g(c,'uid')}</p></div></div><button id="close">Fechar</button></div>
  <p class="note">${baseLine(f[0])}</p>
  <div class="lvrow"><span>Nível</span><input type="range" id="lv" min="1" max="20" value="${draft.level}" aria-label="Nível"><b id="lvn">${draft.level}</b></div>
- <p class="note">Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20).</p>
+ <p class="note">Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20). Cada atributo também tem um teto (Vida 120, Poder 25, Sorte e Esquiva 30%): quem já nasce alto chega nele com menos melhorias, e aí o jogo para de oferecer aquela.</p>
  ${ptsLine(draft.t,draft.level)}${statRows(draft.t,draft.level,'s')}
  <div class="seg" style="margin-top:12px">${Object.entries(PRE).map(([k,[n]])=>`<button data-p="${k}">${n}</button>`).join('')}${brk?'<button data-p="zero">Zerar</button>':''}</div>
  <div class="sec"><h3>Habilidades douradas</h3><div class="seg">${[0,1,2,3].map(r=>`<button data-sr="${r}" aria-pressed="${draft.sr===r}">${r?'★'.repeat(r):'Nenhuma'}</button>`).join('')}</div></div>
@@ -609,7 +623,7 @@ const clampT=(t,lv)=>{if(brk)return;for(const s of STATS)t[s]=Math.min(t[s],capS
  while(u>cap){const s=STATS.reduce((a,x)=>t[x]>t[a]?x:a,'hp');t[s]--;u--}};
 function closeSheet(){$('sheet').classList.add('hide');openFig=null;draft=null;panel=null}
 function stepStat(t,s,d,lv){const cap=choices(lv);
- if(d>0&&t[s]>=capStat(s,lv,brk))return say(brk?`${SN[s]} já está no máximo do jogo (${UP[s].length}). Para passar disso, use o status base abaixo.`:`${SN[s]} já está no máximo (${capStat(s,lv,false)}): o jogo não deixa escolher a mesma melhoria duas vezes seguidas.`),false;
+ if(d>0&&t[s]>=capStat(s,lv,brk))return say(brk?`${SN[s]} já está no máximo do jogo (${UP[s].length}). Para passar disso, use o status base abaixo.`:CUR!=null&&t[s]>=figCap(CUR,s)?`${SN[s]} já chegou no teto deste boneco (${stInfo(CUR,s).mx}): o jogo não oferece mais essa melhoria.`:`${SN[s]} já está no máximo (${capStat(s,lv,false)}): o jogo não deixa escolher a mesma melhoria duas vezes seguidas.`),false;
  if(d>0&&!brk&&usedOf(t)>=cap)return say('Todas as melhorias do nível '+lv+' já foram usadas. Tire de outra.'),false;
  t[s]=Math.max(0,t[s]+d);return true}
 $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeSheet();return}
@@ -852,8 +866,8 @@ const UI_L=[
 ['Melhorias: {n} de {n}','Upgrades: {n} of {n}','Mejoras: {n} de {n}'],['Melhorias: {n} de {n} ✓','Upgrades: {n} of {n} ✓','Mejoras: {n} de {n} ✓'],
 ['faltam {n}','{n} left','faltan {n}'],['sobrando {n}','{n} too many','sobran {n}'],
 ['boneco nº {n}','figure #{n}','figura n.º {n}'],
-['Status do boneco (fixo do jogo): Vida {n} · Sorte {n}% · Esquiva {n}%','Figure stats (fixed by the game): Health {n} · Luck {n}% · Dodge {n}%','Estadísticas de la figura (fijas del juego): Vida {n} · Suerte {n}% · Esquiva {n}%'],
-['Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20).','At levels 3, 5 and 10 the figure gets fixed abilities; at the others you pick 1 upgrade. The same upgrade never shows up twice in a row, so each one goes up to half at most (8 at level 20).','En los niveles 3, 5 y 10 la figura gana habilidades fijas; en los demás eliges 1 mejora. La misma mejora nunca sale dos veces seguidas, así que cada una llega como máximo a la mitad (8 en el nivel 20).'],
+['Status iniciais do boneco: Vida {n} · Poder {n} · Sorte {n}% · Esquiva {n}%','Starting figure stats: Health {n} · Power {n} · Luck {n}% · Dodge {n}%','Estadísticas iniciales de la figura: Vida {n} · Poder {n} · Suerte {n}% · Esquiva {n}%'],
+['Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20). Cada atributo também tem um teto (Vida 120, Poder 25, Sorte e Esquiva 30%): quem já nasce alto chega nele com menos melhorias, e aí o jogo para de oferecer aquela.','At levels 3, 5 and 10 the figure gets fixed abilities; at the others you pick 1 upgrade. The same upgrade never shows up twice in a row, so each one goes up to half at most (8 at level 20). Each stat also has a ceiling (Health 120, Power 25, Luck and Dodge 30%): figures that start high reach it with fewer upgrades, and then the game stops offering that one.','En los niveles 3, 5 y 10 la figura gana habilidades fijas; en los demás eliges 1 mejora. La misma mejora nunca sale dos veces seguidas, así que cada una llega como máximo a la mitad (8 en el nivel 20). Cada estadística también tiene un tope (Vida 120, Poder 25, Suerte y Esquiva 30%): las figuras que empiezan alto llegan a él con menos mejoras, y entonces el juego deja de ofrecer esa.'],
 ['Zerar','Reset to 0','Poner a 0'],['Forte','Strong','Fuerte'],['Absurdo','Absurd','Absurdo'],['Voltar ao normal','Back to normal','Volver a lo normal'],['×10 no que está','×10 on current','×10 a lo actual'],
 ['Sem chip equipado.','No chip equipped.','Sin chip equipado.'],
 ['Favorito','Favorite','Favorita'],['Status base (quebrado)','Base stats (broken)','Estadísticas base (roto)'],
