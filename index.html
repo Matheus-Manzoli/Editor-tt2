@@ -359,6 +359,24 @@ class Save{
   if(e.k!=='arrp'||e.items.length){e={k:'arrp',oid:this.nid(),pt:8,items:[]};this.P.objs[e.oid]=e;this.top(e)}
   const L={T:'C',oid:this.nid(),mid:t.rt===1?t.mid:t.oid,meta:t.meta,values:[{k:'ref',ref:e.oid},0,0],rt:1};
   this.P.objs[L.oid]=L;this.top(L);return L}
+ /* exclui bonecos (por uid) e tira eles do time; o time nunca fica vazio */
+ delFigs(set){const L=this.P.d(g(this.pd,'characters')),a=this.P.d(g(L,'_items')),refs=a.items.filter(x=>x.k!=='nullm').slice(0,g(L,'_size'));
+  const keep=refs.filter(r=>!set.has(g(this.P.d(r),'uid'))),gone=refs.filter(r=>set.has(g(this.P.d(r),'uid')));if(!keep.length)return 0;
+  const cap=Math.max(4,2**Math.ceil(Math.log2(keep.length))),pad=cap-keep.length;
+  a.items=pad?[...keep,{k:'nullm',n:pad,big:pad>255}]:keep;a.lens=[cap];st(L,'_size',keep.length);st(L,'_version',g(L,'_version')+1);
+  for(const r of gone)this.purge(this.P.d(r));
+  let first=g(this.P.d(keep[0]),'uid');
+  for(const f of['activeParty','activeTeam']){const v=this.il(this.pd,f);if(!v.some(u=>set.has(u))){if(f==='activeParty'&&v.length)first=v[0];continue}
+   let n=v.filter(u=>!set.has(u));if(!n.length)n=[first];if(f==='activeParty')first=n[0];this.setIl(this.pd,f,n)}
+  return refs.length-keep.length}
+ /* tira do arquivo um objeto que ninguém mais usa, e o que só ele usava */
+ purge(o){if(!o||o.oid==null||!this.P.objs[o.oid])return;if(isCls(o)&&o.rt!==1)return;/* este guarda a definição da classe usada pelos outros: fica */delete this.P.objs[o.oid];const i=this.P.top.indexOf(o);if(i>=0)this.P.top.splice(i,1);
+  const kids=[],col=v=>{if(v&&v.k==='ref')kids.push(v.ref)};if(o.values)o.values.forEach(col);if(o.items&&o.k!=='arrp')o.items.forEach(col);
+  for(const k of kids){const t=this.P.objs[k];if(t&&this.refs(k)===0)this.purge(t)}}
+ /* cópia com a mesma evolução */
+ dupFig(c){const n=this.addFig(g(c,'characterUID'));
+  for(const f of['level','xp','shinyPoints','shinyRank','repaintColorID','hitPoints','attack','speed','luck','dodge','isFavorite','lastRewardLevel','hitPointsTier','attackTier','speedTier','luckTier','dodgeTier','modChipUnlocked','modChipUID'])st(n,f,g(c,f));
+  for(const f of['abilityUIDs','selectedRewards','earnedRewards','repaintColorsUnlocked'])this.setIl(n,f,this.il(c,f));return n}
  addFig(cu){const uid=g(this.pd,'nextPlayerCharacterUID');st(this.pd,'nextPlayerCharacterUID',uid+1);
   const D={uid,level:1,xp:XP(1),shinyPoints:0,shinyRank:0,repaintColorID:0,hitPoints:-1,attack:-1,speed:-1,luck:-1,dodge:-1,isViewed:false,isFavorite:false,characterUID:cu,lastRewardLevel:1,hitPointsTier:0,attackTier:0,speedTier:0,luckTier:0,dodgeTier:0,modChipUnlocked:false,modChipUID:-1};
   const ex=this.P.byClass('CharacterData'),nm=((ex.find(x=>x.rt!==1)||ex[0])||{meta:{names:CLS.CharacterData[0]}}).meta.names;
@@ -585,6 +603,9 @@ function drawBulk(){CUR=null;const t=bulk.t||preset(bulk.p||'pv',bulk.level);bul
  <div class="sec"><h3>Habilidades douradas</h3><div class="seg">${[0,1,2,3].map(r=>`<button data-br="${r}" aria-pressed="${bulk.sr===r}">${r?'★'.repeat(r):'Nenhuma'}</button>`).join('')}</div>
  <button id="bApplySr" style="background:var(--pink);color:#fff;width:100%;margin-top:10px">Aplicar douradas nos ${sel.size}</button></div>
  <div class="sec"><h3>Favoritos</h3><div class="row2"><button id="bFavOn">♥ Favoritar os ${sel.size}</button><button id="bFavOff">Tirar dos favoritos</button></div></div>
+ <div class="sec"><h3>Duplicar ou excluir</h3><div class="row2"><button id="bDup">Duplicar os ${sel.size}</button><button id="bDel" style="background:#fff;color:var(--red);border-color:var(--red)">Excluir os ${sel.size}</button></div>
+ <p class="note">Duplicar cria uma cópia de cada um com a mesma evolução. Excluir apaga do save (pede para tocar de novo para confirmar).</p></div>
+ <button id="bAll" style="background:var(--pink);color:#fff;width:100%;margin-top:14px;min-height:52px;font-size:17px">Aplicar tudo nos ${sel.size} (nível e melhorias, douradas${bulk.chip!==-2?' e chip':''})</button>
  <div class="sec"><h3>Chip</h3>${chipGrid(null,bulk.chip,'bc')}
  <p class="note">${brk?'Modo quebrado: o chip vai em todos, mesmo se a classe não bater.':'Só entra nos bonecos que o jogo aceita (classe certa, habilidade exigida pelo chip) e de nível 10 ou mais. Os outros são pulados. Ligue o Modo quebrado para forçar.'}</p>
  <button id="bApplyChip" style="background:var(--pink);color:#fff;width:100%">Aplicar chip nos ${sel.size}</button></div>`}
@@ -619,9 +640,13 @@ function drawSheet(){const c=draft.c,f=fdef(c);CUR=f[0];const cOk=chipOk(c,draft
   <p class="note"><b>Limites tirados do código do jogo:</b> o Poder é multiplicado por até 4 pela barra de ação (e mais por chips e buffs); acima disso a conta passa de 2.147.483.647, estoura e o dano vira <b>1</b>. Sem buffs aguenta até ~536 milhões; o máximo aqui (90 milhões) é seguro mesmo com buffs. Vida perto de 2,1 bilhões estoura quando cura. Sorte e Esquiva: o jogo sorteia de 0 a 99, então de 100 para cima já é "sempre" (número maior é só visual). O jogo volta estes valores ao normal quando salva de novo; para usar quebrado outra vez, carregue o preset pelo mod.</p>
  </div>
  ${!brk?'<p class="note">Quer passar dos limites? Ligue o <b>Modo quebrado</b> lá em cima.</p>':''}
- <div class="tb" style="margin-top:14px"><button id="apply" style="background:${ok?'var(--pink)':'#9e9e9e'};color:#fff;flex:1">Aplicar</button><button id="dup">Duplicar boneco</button></div>`}
+ <div class="tb" style="margin-top:14px"><button id="apply" style="background:${ok?'var(--pink)':'#9e9e9e'};color:#fff;flex:1">Aplicar</button><button id="dup">Duplicar boneco</button></div>
+ <button id="del" class="del" style="width:100%;margin-top:10px;background:#fff;color:var(--red);border-color:var(--red)">Excluir boneco</button>`}
 const clampT=(t,lv)=>{if(brk)return;for(const s of STATS)t[s]=Math.min(t[s],capStat(s,lv,false));let u=usedOf(t);const cap=choices(lv);
  while(u>cap){const s=STATS.reduce((a,x)=>t[x]>t[a]?x:a,'hp');t[s]--;u--}};
+/* excluir pede dois toques: o primeiro arma o botão por 4 s */
+function delArm(b){if(b.dataset.arm==='1')return true;b.dataset.arm='1';const t=b.textContent;b.textContent='Toque de novo para confirmar';b.style.background='var(--red)';b.style.color='#fff';
+ setTimeout(()=>{if(b.isConnected){b.dataset.arm='';b.textContent=t;b.style.background='#fff';b.style.color='var(--red)'}},4000);return false}
 function closeSheet(){$('sheet').classList.add('hide');openFig=null;draft=null;panel=null}
 function stepStat(t,s,d,lv){const cap=choices(lv);
  if(d>0&&t[s]>=capStat(s,lv,brk))return say(brk?`${SN[s]} já está no máximo do jogo (${UP[s].length}). Para passar disso, use o status base abaixo.`:CUR!=null&&t[s]>=figCap(CUR,s)?`${SN[s]} já chegou no teto deste boneco (${stInfo(CUR,s).mx}): o jogo não oferece mais essa melhoria.`:`${SN[s]} já está no máximo (${capStat(s,lv,false)}): o jogo não deixa escolher a mesma melhoria duas vezes seguidas.`),false;
@@ -642,6 +667,13 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeShe
  if(b.dataset.bc){bulk.chip=+b.dataset.bc;drawBulk();return}
  if(b.id==='bApplyLv'){if(!validT(bulk.t,bulk.level))return say(`Distribua exatamente ${choices(bulk.level)} melhorias (máx. ${capStat('hp',bulk.level,false)} em cada).`);
   selChars().forEach(c=>S.applyFig(c,bulk.level,{...bulk.t},brk));say(`Nível ${bulk.level} aplicado em ${sel.size} bonecos.`);renderFigs();return}
+ if(b.id==='bAll'){if(!validT(bulk.t,bulk.level))return say(`Distribua exatamente ${choices(bulk.level)} melhorias (máx. ${capStat('hp',bulk.level,false)} em cada).`);
+  let skip=0;selChars().forEach(c=>{S.applyFig(c,bulk.level,{...bulk.t},brk);S.setShiny(c,bulk.sr);
+   if(bulk.chip!==-2){if(bulk.chip<0||brk||(chipOk(c,bulk.chip)&&bulk.level>=10))S.setChip(c,bulk.chip);else skip++}});
+  say(`Tudo aplicado em ${sel.size} bonecos.`+(skip?` Chip pulado em ${skip} (o jogo não aceita esse chip neles ou estão abaixo do nível 10).`:''));renderFigs();return}
+ if(b.id==='bDup'){const cs=selChars();cs.forEach(c=>S.dupFig(c));say(`${cs.length} cópias criadas.`);renderFigs();drawBulk();return}
+ if(b.id==='bDel'){if(!delArm(b))return;const n=S.delFigs(new Set(sel));if(!n)return say('Não dá para excluir todos os bonecos do save.');
+  sel.clear();closeSheet();say(`${n} bonecos excluídos.`);renderFigs();return}
  if(b.id==='bFavOn'||b.id==='bFavOff'){const on=b.id==='bFavOn';selChars().forEach(c=>st(c,'isFavorite',on));say(on?`${sel.size} bonecos favoritados.`:`${sel.size} bonecos tirados dos favoritos.`);renderFigs();return}
  if(b.id==='bApplySr'){selChars().forEach(c=>S.setShiny(c,bulk.sr));say('Habilidades douradas aplicadas.');renderFigs();return}
  if(b.id==='bApplyChip'){const u=bulk.chip;if(u===-2)return say('Escolha um chip.');let ok=0,skip=0;
@@ -656,6 +688,8 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeShe
  if(b.dataset.rpall){const rare=b.dataset.rpall==='1';(RP[fdef(draft.c)[0]]||[]).forEach(r=>{if(!!r[1]===rare)draft.rpu.add(r[0])});drawSheet();return}
  if(b.dataset.ch){draft.chip=+b.dataset.ch;drawSheet();return}
  if(b.dataset.bb){const k=b.dataset.bb;for(const s of STATS)draft.base[s]=clampB(s,k==='normal'?-1:k==='x10'?(draft.base[s]>0?draft.base[s]*10:((FB[fdef(draft.c)[0]]||[20,5,10,10,10])[STATS.indexOf(s)]*10||100)):BR[k][s]);drawSheet();return}
+ if(b.id==='del'){if(!delArm(b))return;const u=g(draft.c,'uid');const n=S.delFigs(new Set([u]));if(!n)return say('Não dá para excluir o último boneco do save.');
+  sel.delete(u);closeSheet();say('Boneco excluído.');renderFigs();return}
  if(b.id==='apply'||b.id==='dup'){
   if(!validT(draft.t,draft.level))return say(`Distribua exatamente ${choices(draft.level)} melhorias (máx. ${capStat('hp',draft.level,false)} em cada). Ou ligue o Modo quebrado.`);
   let c=draft.c;if(b.id==='dup')c=S.addFig(g(draft.c,'characterUID'));
@@ -872,7 +906,7 @@ const UI_L=[
 ['Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20). Cada atributo também tem um teto (Vida 120, Poder 25, Sorte e Esquiva 30%): quem já nasce alto chega nele com menos melhorias, e aí o jogo para de oferecer aquela.','At levels 3, 5 and 10 the figure gets fixed abilities; at the others you pick 1 upgrade. The same upgrade never shows up twice in a row, so each one goes up to half at most (8 at level 20). Each stat also has a ceiling (Health 120, Power 25, Luck and Dodge 30%): figures that start high reach it with fewer upgrades, and then the game stops offering that one.','En los niveles 3, 5 y 10 la figura gana habilidades fijas; en los demás eliges 1 mejora. La misma mejora nunca sale dos veces seguidas, así que cada una llega como máximo a la mitad (8 en el nivel 20). Cada estadística también tiene un tope (Vida 120, Poder 25, Suerte y Esquiva 30%): las figuras que empiezan alto llegan a él con menos mejoras, y entonces el juego deja de ofrecer esa.'],
 ['Zerar','Reset to 0','Poner a 0'],['Forte','Strong','Fuerte'],['Absurdo','Absurd','Absurdo'],['Voltar ao normal','Back to normal','Volver a lo normal'],['×10 no que está','×10 on current','×10 a lo actual'],
 ['Sem chip equipado.','No chip equipped.','Sin chip equipado.'],
-['Favorito','Favorite','Favorita'],['Favoritos','Favorites','Favoritas'],['Tirar dos favoritos','Remove from favorites','Quitar de favoritas'],['Status base (quebrado)','Base stats (broken)','Estadísticas base (roto)'],
+['Favorito','Favorite','Favorita'],['Favoritos','Favorites','Favoritas'],['Excluir boneco','Delete figure','Eliminar figura'],['Aplicar tudo nos {n} (nível e melhorias, douradas)','Apply everything to the {n} (level and upgrades, golden)','Aplicar todo a las {n} (nivel y mejoras, doradas)'],['Aplicar tudo nos {n} (nível e melhorias, douradas e chip)','Apply everything to the {n} (level and upgrades, golden and chip)','Aplicar todo a las {n} (nivel y mejoras, doradas y chip)'],['Duplicar ou excluir','Duplicate or delete','Duplicar o eliminar'],['Duplicar os {n}','Duplicate the {n}','Duplicar las {n}'],['Excluir os {n}','Delete the {n}','Eliminar las {n}'],['Toque de novo para confirmar','Tap again to confirm','Toca de nuevo para confirmar'],['Duplicar cria uma cópia de cada um com a mesma evolução. Excluir apaga do save (pede para tocar de novo para confirmar).','Duplicate makes a copy of each with the same progress. Delete removes them from the save (asks you to tap again to confirm).','Duplicar crea una copia de cada una con la misma evolución. Eliminar las borra de la partida (pide tocar de nuevo para confirmar).'],['Boneco excluído.','Figure deleted.','Figura eliminada.'],['Não dá para excluir o último boneco do save.','You can\'t delete the last figure in the save.','No se puede eliminar la última figura de la partida.'],['Não dá para excluir todos os bonecos do save.','You can\'t delete every figure in the save.','No se pueden eliminar todas las figuras de la partida.'],['Tirar dos favoritos','Remove from favorites','Quitar de favoritas'],['Status base (quebrado)','Base stats (broken)','Estadísticas base (roto)'],
 ['-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima.','-1 = use the figure\'s normal stat. Any other number replaces the base stat, and upgrades add on top.','-1 = usar la estadística normal de la figura. Cualquier otro número sustituye la base, y las mejoras se suman encima.'],
 ['Limites tirados do código do jogo:','Limits taken from the game\'s code:','Límites sacados del código del juego:'],
 ['o Poder é multiplicado por até 4 pela barra de ação (e mais por chips e buffs); acima disso a conta passa de 2.147.483.647, estoura e o dano vira','Power is multiplied by up to 4 by the action bar (and more by chips and buffs); above that the math goes past 2,147,483,647, overflows and the damage becomes','el Poder se multiplica hasta por 4 con la barra de acción (y más con chips y buffs); por encima de eso la cuenta pasa de 2.147.483.647, se desborda y el daño pasa a ser'],
@@ -975,6 +1009,7 @@ const UI_L=[
 ['Este app não salva arquivos. Abra no navegador do celular ou no PC.','This app can\'t save files. Open it in your phone\'s browser or on a PC.','Esta app no guarda archivos. Ábrela en el navegador del móvil o en el PC.'],
 ];
 const UI_R=[
+[/^(\d+) cópias criadas\.$/,'$1 copies created.','$1 copias creadas.'],[/^(\d+) bonecos excluídos\.$/,'$1 figures deleted.','$1 figuras eliminadas.'],[/^Tudo aplicado em (\d+) bonecos\.(.*)$/,'Everything applied to $1 figures.$2','Todo aplicado a $1 figuras.$2'],
 [/^(\d+) bonecos favoritados\.$/,'$1 figures added to favorites.','$1 figuras marcadas como favoritas.'],[/^(\d+) bonecos tirados dos favoritos\.$/,'$1 figures removed from favorites.','$1 figuras quitadas de favoritas.'],
 [/^Quantidade de (.+)$/,'Amount of $1','Cantidad de $1'],
 [/^só (.+)$/,'only $1','solo $1',1],
