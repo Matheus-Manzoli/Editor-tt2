@@ -584,6 +584,7 @@ function drawBulk(){CUR=null;const t=bulk.t||preset(bulk.p||'pv',bulk.level);bul
  <button id="bApplyLv" style="background:var(--pink);color:#fff;width:100%;margin-top:6px">Aplicar nível e melhorias nos ${sel.size}</button></div>
  <div class="sec"><h3>Habilidades douradas</h3><div class="seg">${[0,1,2,3].map(r=>`<button data-br="${r}" aria-pressed="${bulk.sr===r}">${r?'★'.repeat(r):'Nenhuma'}</button>`).join('')}</div>
  <button id="bApplySr" style="background:var(--pink);color:#fff;width:100%;margin-top:10px">Aplicar douradas nos ${sel.size}</button></div>
+ <div class="sec"><h3>Favoritos</h3><div class="row2"><button id="bFavOn">♥ Favoritar os ${sel.size}</button><button id="bFavOff">Tirar dos favoritos</button></div></div>
  <div class="sec"><h3>Chip</h3>${chipGrid(null,bulk.chip,'bc')}
  <p class="note">${brk?'Modo quebrado: o chip vai em todos, mesmo se a classe não bater.':'Só entra nos bonecos que o jogo aceita (classe certa, habilidade exigida pelo chip) e de nível 10 ou mais. Os outros são pulados. Ligue o Modo quebrado para forçar.'}</p>
  <button id="bApplyChip" style="background:var(--pink);color:#fff;width:100%">Aplicar chip nos ${sel.size}</button></div>`}
@@ -641,6 +642,7 @@ $('sheet').onclick=e=>{if(e.target.id==='sheet'||e.target.id==='close'){closeShe
  if(b.dataset.bc){bulk.chip=+b.dataset.bc;drawBulk();return}
  if(b.id==='bApplyLv'){if(!validT(bulk.t,bulk.level))return say(`Distribua exatamente ${choices(bulk.level)} melhorias (máx. ${capStat('hp',bulk.level,false)} em cada).`);
   selChars().forEach(c=>S.applyFig(c,bulk.level,{...bulk.t},brk));say(`Nível ${bulk.level} aplicado em ${sel.size} bonecos.`);renderFigs();return}
+ if(b.id==='bFavOn'||b.id==='bFavOff'){const on=b.id==='bFavOn';selChars().forEach(c=>st(c,'isFavorite',on));say(on?`${sel.size} bonecos favoritados.`:`${sel.size} bonecos tirados dos favoritos.`);renderFigs();return}
  if(b.id==='bApplySr'){selChars().forEach(c=>S.setShiny(c,bulk.sr));say('Habilidades douradas aplicadas.');renderFigs();return}
  if(b.id==='bApplyChip'){const u=bulk.chip;if(u===-2)return say('Escolha um chip.');let ok=0,skip=0;
   selChars().forEach(c=>{if(u<0||brk||(chipOk(c,u)&&g(c,'level')>=10)){S.setChip(c,u);ok++}else skip++});
@@ -856,7 +858,7 @@ const UI_L=[
 ['Nível e melhorias','Level and upgrades','Nivel y mejoras'],['Nível','Level','Nivel'],
 ['Aplicar nível e melhorias nos {n}','Apply level and upgrades to the {n}','Aplicar nivel y mejoras a las {n}'],
 ['Habilidades douradas','Golden abilities','Habilidades doradas'],
-['Aplicar douradas nos {n}','Apply golden to the {n}','Aplicar doradas a las {n}'],
+['Aplicar douradas nos {n}','Apply golden to the {n}','Aplicar doradas a las {n}'],['♥ Favoritar os {n}','♥ Favorite the {n}','♥ Marcar las {n} como favoritas'],
 ['Chip','Chip','Chip'],
 ['Modo quebrado: o chip vai em todos, mesmo se a classe não bater.','Broken mode: the chip goes on all of them, even if the class doesn\'t match.','Modo roto: el chip se pone en todas, aunque la clase no coincida.'],
 ['Só entra nos bonecos que o jogo aceita (classe certa, habilidade exigida pelo chip) e de nível 10 ou mais. Os outros são pulados. Ligue o Modo quebrado para forçar.','Only goes on figures the game accepts (right class, ability the chip requires) at level 10 or higher. The others are skipped. Turn on Broken mode to force it.','Solo se pone en las figuras que el juego acepta (clase correcta, habilidad que pide el chip) de nivel 10 o más. Las demás se saltan. Activa el Modo roto para forzarlo.'],
@@ -870,7 +872,7 @@ const UI_L=[
 ['Nos níveis 3, 5 e 10 o boneco ganha habilidades fixas; nos outros você escolhe 1 melhoria. A mesma melhoria nunca aparece duas vezes seguidas, por isso cada uma vai no máximo até a metade (8 no nível 20). Cada atributo também tem um teto (Vida 120, Poder 25, Sorte e Esquiva 30%): quem já nasce alto chega nele com menos melhorias, e aí o jogo para de oferecer aquela.','At levels 3, 5 and 10 the figure gets fixed abilities; at the others you pick 1 upgrade. The same upgrade never shows up twice in a row, so each one goes up to half at most (8 at level 20). Each stat also has a ceiling (Health 120, Power 25, Luck and Dodge 30%): figures that start high reach it with fewer upgrades, and then the game stops offering that one.','En los niveles 3, 5 y 10 la figura gana habilidades fijas; en los demás eliges 1 mejora. La misma mejora nunca sale dos veces seguidas, así que cada una llega como máximo a la mitad (8 en el nivel 20). Cada estadística también tiene un tope (Vida 120, Poder 25, Suerte y Esquiva 30%): las figuras que empiezan alto llegan a él con menos mejoras, y entonces el juego deja de ofrecer esa.'],
 ['Zerar','Reset to 0','Poner a 0'],['Forte','Strong','Fuerte'],['Absurdo','Absurd','Absurdo'],['Voltar ao normal','Back to normal','Volver a lo normal'],['×10 no que está','×10 on current','×10 a lo actual'],
 ['Sem chip equipado.','No chip equipped.','Sin chip equipado.'],
-['Favorito','Favorite','Favorita'],['Status base (quebrado)','Base stats (broken)','Estadísticas base (roto)'],
+['Favorito','Favorite','Favorita'],['Favoritos','Favorites','Favoritas'],['Tirar dos favoritos','Remove from favorites','Quitar de favoritas'],['Status base (quebrado)','Base stats (broken)','Estadísticas base (roto)'],
 ['-1 = usar o status normal do boneco. Qualquer outro número substitui o status base, e as melhorias somam por cima.','-1 = use the figure\'s normal stat. Any other number replaces the base stat, and upgrades add on top.','-1 = usar la estadística normal de la figura. Cualquier otro número sustituye la base, y las mejoras se suman encima.'],
 ['Limites tirados do código do jogo:','Limits taken from the game\'s code:','Límites sacados del código del juego:'],
 ['o Poder é multiplicado por até 4 pela barra de ação (e mais por chips e buffs); acima disso a conta passa de 2.147.483.647, estoura e o dano vira','Power is multiplied by up to 4 by the action bar (and more by chips and buffs); above that the math goes past 2,147,483,647, overflows and the damage becomes','el Poder se multiplica hasta por 4 con la barra de acción (y más con chips y buffs); por encima de eso la cuenta pasa de 2.147.483.647, se desborda y el daño pasa a ser'],
@@ -973,6 +975,7 @@ const UI_L=[
 ['Este app não salva arquivos. Abra no navegador do celular ou no PC.','This app can\'t save files. Open it in your phone\'s browser or on a PC.','Esta app no guarda archivos. Ábrela en el navegador del móvil o en el PC.'],
 ];
 const UI_R=[
+[/^(\d+) bonecos favoritados\.$/,'$1 figures added to favorites.','$1 figuras marcadas como favoritas.'],[/^(\d+) bonecos tirados dos favoritos\.$/,'$1 figures removed from favorites.','$1 figuras quitadas de favoritas.'],
 [/^Quantidade de (.+)$/,'Amount of $1','Cantidad de $1'],
 [/^só (.+)$/,'only $1','solo $1',1],
 [/^menos (.+)$/,'less $1','menos $1'],[/^mais (.+)$/,'more $1','más $1'],
