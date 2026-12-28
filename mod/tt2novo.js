@@ -1,4 +1,4 @@
-//TT2MOD v=3 sha=3ab654e002447e3aafc5e610577cb2192eb05d872418b2a3d2bbfdc33bc151cc
+//TT2MOD v=4 sha=746f9a848abc6378b9b2c2a7f811b05bfd235f568801fc85523f0143cac33fa9
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -445,17 +445,17 @@
         for (const i of [0, 1, 2, 3]) while (falta > 0 && n[i] < 8 && n[i] < p.st[i].premios.length) { n[i]++; falta--; }
         const usados = [0, 0, 0, 0], ps = ordenar(n).map(i => p.st[i].premios[usados[i]++].uid), sel = []; for (let nv = 2; nv <= NIVEL_MAX; nv++) sel.push(nv === 3 ? 26 : nv === 5 ? 29 : nv === 10 ? 97 : ps.shift());
         const d = ch.method("GetCharacterData").invoke(), l = d.field("selectedRewards").value; l.method("Clear").invoke(); for (const u of sel) if (u !== undefined) l.method("Add").invoke(u);
-        d.field("level").value = NIVEL_MAX; d.field("xp").value = tab.method("GetXPByLevel", 1).invoke(NIVEL_MAX); d.field("lastRewardLevel").value = NIVEL_MAX; d.field("modChipUnlocked").value = true; p.st.forEach((s, i) => { d.field(s.tier).value = n[i]; });
+        d.field("level").value = NIVEL_MAX; d.field("xp").value = tab.method("GetXPByLevel", 1).invoke(NIVEL_MAX); d.field("lastRewardLevel").value = NIVEL_MAX; d.field("modChipUnlocked").value = true; d.field("shinyRank").value = 3; d.field("shinyPoints").value = Math.max(300, d.field("shinyPoints").value); p.st.forEach((s, i) => { d.field(s.tier).value = n[i]; });
         ch.method("Init", 1).invoke(d);
     }
     function maximizarLista(l, item) {   // quem ja esta no 20 fica como esta (nao perde os pontos escolhidos)
-        const falta = l.filter(c => T.vivoObj(c) && c.method("get_level").invoke() < NIVEL_MAX); let n = 0;
-        for (const c of falta) try { maximizar(c); n++; } catch (e) { log("maximizar", e); }
+        const falta = l.filter(c => T.vivoObj(c) && (c.method("get_level").invoke() < NIVEL_MAX || c.method("get_shinyRank").invoke() < 3)); let n = 0;
+        for (const c of falta) try { if (c.method("get_level").invoke() < NIVEL_MAX) maximizar(c); else { c.field("_shinyRank").value = 3; c.field("_shinyPoints").value = Math.max(300, c.field("_shinyPoints").value); } n++; } catch (e) { log("maximizar", e); }
         if (n) { salvarSemChip(); SU().method("Save", 0).invoke(); }
-        log("maximizados", n, "de", l.length); if (T.vivo(item)) avisar(item, n ? [`${n} at level 20`, `${n} no nível 20`] : ["Already at max", "Já no máximo"]);
+        log("maximizados", n, "de", l.length); if (T.vivo(item)) avisar(item, n ? [`${n} maxed out`, `${n} no máximo`] : ["Already at max", "Já no máximo"]);
     }
     ACOES.TT2_MaxTime = item => maximizarLista(lista(jogador().field("_activeParty").value), item);
-    ACOES.TT2_MaxTodos = item => perguntarNaPausa(L("Maximizar todos?", "Max out all?"), L("Todos os seus bonecos vão para o nível 20. Não dá para desfazer.", "All your figures go to level 20. This can't be undone."), L("Maximizar", "Max out"), () => nativo(() => maximizarLista(lista(jogador().method("get_characters").invoke()), item)));
+    ACOES.TT2_MaxTodos = item => perguntarNaPausa(L("Maximizar todos?", "Max out all?"), L("Todos os seus bonecos vão para o nível 20, com as habilidades douradas. Não dá para desfazer.", "All your figures go to level 20 with golden abilities. This can't be undone."), L("Maximizar", "Max out"), () => nativo(() => maximizarLista(lista(jogador().method("get_characters").invoke()), item)));
     ACOES.TT2_Missoes = () => abrirMissoes();
     // correr na cidade: a mesma velocidade do mod do Flash, sem a animacao
     const CORRER = [1, 2, 3.5, 5]; let corre = null; const correr = () => corre === null ? corre = CORRER[C("UnityEngine.PlayerPrefs").method("GetInt", 2).invoke(Il2Cpp.string("TT2MOD_CORRER"), 0)] || 1 : corre;
@@ -533,7 +533,7 @@
             Object.keys(itens).filter(n => n.startsWith("TT2_") || doJogo(n)).forEach((n, i, l) => { const c = i % 4, r = i - c, tres = l.length - r === 3; botao(n.startsWith("TT2_") ? n : "TT2_P_" + n, t, tres ? -125.5 + 125.5 * c : -141 + 94 * c, y - 27 - 37 * r / 4, -33, tres ? 121 : 90, 33); });
         };
         if (doJogo("CityCharacterSelectRobin")) botao("TT2_TrocarTita", t, -94, 229, -33, 184, 33); if (doJogo("Gotham")) botao("TT2_TrocarCidade", t, 94, 229, -33, 184, 33);
-        botao("TT2_MaxTime", t, -94, -250, -33, 184, 33); botao("TT2_MaxTodos", t, 94, -250, -33, 184, 33);
+        botao("TT2_MaxTime", t, -125.5, -250, -33, 121, 33); botao("TT2_MaxTodos", t, 0, -250, -33, 121, 33); botao("TT2_Chips", t, 125.5, -250, -33, 121, 33);
         grade("TT2_Titulo1", L("ATALHOS", "SHORTCUTS"), ATALHOS, 219, 38); grade("TT2_Titulo2", L("LIBERAR", "UNLOCK"), LIBERAR, -146);
     }
     function arrumarPausa(ps) {
@@ -1424,7 +1424,7 @@
         [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle.", true],
         [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle.", true],
         [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!"],
-        [8, "Esquadrão Surpresa", "Surprise Squad", "Os bonecos da batalha são sorteados.", "The figs for this battle are random."]
+        [8, "Esquadrão Surpresa", "Surprise Squad", "Os bonecos da batalha são sorteados.", "The figs for this battle are random.", true]
     ].map(m => ({ tipo: m[0], curto: ({ 0: L("CORINGA", "JOKER"), 1: "TOFU", 2: "WAFFLE", 3: L("BAILE", "DANCE"), 4: L("SR. FRIO", "MR. FREEZE"), 5: L("BATATA", "POTATO"), 6: L("TROCADOR", "FLIPPER"), 8: L("SURPRESA", "SURPRISE"), 9: L("CLASSE", "CLASSY") })[m[0]], nome: L(m[1], m[2]), desc: L(m[3], m[4]), pronto: !!m[5] }));
     const ICONES = ["jokerlaugh", "crazytofu", "wafflemania", "danceparty", "freezeskillchill", "hotpotato", "figflipper", "bossfight", "surprisesquad", "keepitclassy"];
     function colecaoRegras() {   // os icones ficam na colecao das batalhas contra a CPU, que so carrega la
@@ -1528,7 +1528,7 @@
           if (g.convidado) { r.replace(ptr(g.parar ? 1 : 0)); if (g.parar) g.visto = true; } else if ((r.toInt32() & 1 || g.toque) && !g.visto) { if (g.toque) r.replace(ptr(1)); g.visto = true; if (g.aoParar) nativo(() => g.aoParar(g.m)); }
       } })); }
     // escolha fixa: no lugar da roleta, mostra direto o icone da regra no canto
-    { const m = C("ChallengeModePreBattle").method("IntroRoulette", 0), cb = new NativeCallback((eu, mi) => { try { const r = T.memoria.regra; if (r && r.e.modo === "fixo") { const o = Obj(eu); o.method("DisplayEnemyFigurePortraits", 0).invoke(); o.method("ShowChallengeModeButton", 0).invoke(); return; } m.invokeRaw(eu); } catch (e) { log("canto", e); } }, "void", ["pointer", "pointer"]);
+    { const m = C("ChallengeModePreBattle").method("IntroRoulette", 0), cb = new NativeCallback((eu, mi) => { try { const r = T.memoria.regra; if (r && r.e.modo === "fixo") { const o = Obj(eu); if (r.e.m.tipo === 8) o.method("SetupChallengeModeSurpiseParty", 0).invoke(); else o.method("DisplayEnemyFigurePortraits", 0).invoke(); o.method("ShowChallengeModeButton", 0).invoke(); return; } m.invokeRaw(eu); } catch (e) { log("canto", e); } }, "void", ["pointer", "pointer"]);
       Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
     T.gancho("ChallengeModePreBattle", "OnEnable", 0, { entra(a) { this.o = a[0]; }, sai() { const p = this.o, r = T.memoria.regra; if (!r) return;
         if (r.convidado && r.e.modo === "roleta") nativo(() => { try { const t = texto(C("GUICamera").method("get_instance").invoke().method("get_anchorMiddleCenter").invoke(), "TT2_Girando", r.quem + L(" está girando...", " is spinning..."), 0, -150, -480, 360, 30, 22, 5, { cor: AMARELO }); const go = goDe(t); ligar(go, false); animar("girando", () => { if (!T.vivo(go)) return false; if (T.memoria.regra && T.memoria.regra.rodando) ligar(go, true); if (T.memoria.regra && T.memoria.regra.visto || !T.memoria.regra) { destruir(go); return false; } return true; }); } catch (e) { log("girando", e); } });
@@ -1599,7 +1599,7 @@
     function chipNaPartida(bc) {
         const meus = lista(bc.field("_playerParty").value), dele = lista(bc.field("_enemyParty").value), on = naSala(); if (on && !temMod()) return false;   // contra o jogo original o chip fica desligado
         if (meus.concat(on ? [] : dele).some(c => uidChip(c.field("_modChip").value) === CHIP_NOVO && vivoCh(c))) return true; if (!on) return false;
-        const i = Number(lerProp(outroJogador(), "TT2C")); return i >= 0 && dele.some(c => c.method("get_uid").invoke() === i && vivoCh(c));   // na rede, o uid do boneco e o lugar dele no time do dono
+        const l = (lerProp(outroJogador(), "TT2C") || "").split(",").filter(x => x !== "" && x !== "-1").map(Number); return dele.some(c => l.includes(c.method("get_uid").invoke()) && vivoCh(c));   // na rede, o uid do boneco e o lugar dele no time do dono
     }
     T.gancho("CharacterModChipSlot", "HandleOnFirstActive", 1, { entra(a) {
         const s = Obj(a[0]); if (uidChip(s.field("_modChip").value) !== CHIP_STUN || !s.field("_character").value.handle.equals(a[1])) return;
@@ -1607,14 +1607,14 @@
     } });
     // O chip novo NUNCA e gravado no save: o jogo carrega o save antes do mod, nao acha o item e deixa um item vazio na mochila, que derruba o salvamento.
     // Na hora de salvar ele sai da mochila e do boneco e volta logo depois; o save guarda so o numero do boneco que usa (TT2MOD_CHIP_DONO).
-    const DONO = "TT2MOD_CHIP_DONO", bolsa = () => jogador().field("_inventory").value;
+    const DONO = "TT2MOD_CHIP_DONO", CHIPS_SAVE = "TT2MOD_CHIPS", bolsa = () => jogador().field("_inventory").value;   // CHIPS_SAVE: "quantos na mochila;uid,uid dos bonecos que usam"
     function tirarVazios() { const b = bolsa(); if (b.isNull()) return 0; let n = 0; for (let i = b.method("get_Count").invoke() - 1; i >= 0; i--) { const x = b.method("get_Item", 1).invoke(i); if (x.isNull() || !T.vivo(x.field("item").value)) { b.method("RemoveAt", 1).invoke(i); n++; } } if (n) log("itens vazios tirados da mochila:", n); return n; }
     const usaChip = () => lista(jogador().method("get_characters").invoke()).filter(c => uidChip(c.field("_modChip").value) === CHIP_NOVO);
     let guardado = null;
     function esconderChip() {
         if (guardado) return; const b = bolsa(); if (b.isNull()) return; tirarVazios(); guardado = { itens: [], quem: usaChip() };
         for (let i = b.method("get_Count").invoke() - 1; i >= 0; i--) { const x = b.method("get_Item", 1).invoke(i); if (uidChip(x.field("item").value) === CHIP_NOVO) { guardado.itens.push(guarda2(x)); b.method("RemoveAt", 1).invoke(i); } }
-        SU().method("SetInt", 3).invoke(S(DONO), guardado.quem.length ? guardado.quem[0].method("get_uid").invoke() : -1, false);
+        SU().method("SetString", 3).invoke(S(CHIPS_SAVE), S(`${guardado.itens.length};${guardado.quem.map(c => c.method("get_uid").invoke()).join(",")}`), false);
         for (const c of guardado.quem) c.field("_modChip").value = NADA;
     }
     const guarda2 = o => { const h = temGC ? GC.gcHandleNew(o.handle, 0) : null; return [o, h]; };
@@ -1624,9 +1624,10 @@
     // cada save tem um chip novo: no boneco que usava, ou na mochila
     function darChip() {
         const d = chipNovo(), j = jogador(); if (!d || bolsa().isNull()) return; tirarVazios(); if (j.method("GetItemCount", 1).invoke(CHIP_NOVO) > 0 || usaChip().length) return;
-        const id = SU().method("GetInt", 2).invoke(S(DONO), -1), c = id < 0 ? null : lista(j.method("get_characters").invoke()).find(c => c.method("get_uid").invoke() === id);
-        if (c && c.field("_modChip").value.isNull()) { c.method("EquipModChip", 1).invoke(d); log("chip novo devolvido ao boneco", id); }
-        else { j.method("AddItem", 2).overload("System.Int32", "System.Int32").invoke(CHIP_NOVO, 1); log("chip novo na mochila"); }
+        let s = null; try { const x = SU().method("GetString", 1).invoke(S(CHIPS_SAVE)); s = x.isNull() ? null : x.content; } catch (e) { } const x = /^(\d+);([\d,]*)$/.exec(s || ""), velho = SU().method("GetInt", 2).invoke(S(DONO), -1);
+        const n = x ? Math.min(99, Number(x[1])) : velho < 0 ? 1 : 0, quem = x ? x[2].split(",").filter(u => u !== "").map(Number) : velho < 0 ? [] : [velho]; let sobra = 0;
+        const cs = lista(j.method("get_characters").invoke()); for (const u of quem) { const c = cs.find(c => c.method("get_uid").invoke() === u); if (c && c.field("_modChip").value.isNull()) c.method("EquipModChip", 1).invoke(d); else sobra++; }
+        for (let k = 0; k < n + sobra; k++) j.method("AddItem", 2).overload("System.Int32", "System.Int32").invoke(CHIP_NOVO, 1); log("chips novos: na mochila", n + sobra, "em bonecos", quem.length - sobra);
     }
 
     // =====================================================================================================
@@ -1634,8 +1635,15 @@
     // =====================================================================================================
     // do nivel 2 ao 20 cada nivel da uma melhoria; 3, 5 e 10 sao habilidade, personalizacao e chip. Sobram 16 pontos, no maximo 8 no mesmo status.
     const pontosDoNivel = nv => { nv = Math.min(NIVEL_MAX, Math.max(1, nv)); return nv - 1 - (nv >= 3) - (nv >= 5) - (nv >= 10); };
+    const tabelas = new Map();
     function consertarBoneco(ch) {
         const nv = ch.method("get_level").invoke(), quantos = ch.method("get_selectedRewards").invoke().method("get_Count").invoke(); if (nv <= NIVEL_MAX && quantos <= Math.min(8, pontosDoNivel(nv))) return false;   // conta rapida: quase todos param aqui
+        {   // tabela de melhorias lida uma vez so: a lista completa so e montada para boneco suspeito
+            const tab = ch.method("get_levelTable").invoke(), k = tab.handle.toString(); let q = tabelas.get(k);
+            if (!q) { q = new Map(); ["hitPointsUpgradeRewards", "attackUpgradeRewards", "dodgeUpgradeRewards", "luckUpgradeRewards", "speedUpgradeRewards"].forEach((n, i) => { for (const r of lista(tab.field(n).value)) q.set(r.field("uid").value, i); }); tabelas.set(k, q); }
+            const n = [0, 0, 0, 0, 0]; let tot = 0; for (const u of numeros(ch.method("get_selectedRewards").invoke())) { const i = q.get(u); if (i !== undefined) { n[i]++; tot++; } }
+            if (nv <= NIVEL_MAX && tot <= pontosDoNivel(nv) && n.every(x => x <= Math.min(8, pontosDoNivel(nv)))) return false;
+        }
         const p = lerPontos(ch), max = pontosDoNivel(nv), teto = Math.min(8, max), vel = lista(ch.method("get_levelTable").invoke().field("speedUpgradeRewards").value).map(r => r.field("uid").value);
         const velN = p.sel.filter(u => vel.includes(u)).length; if (nv <= NIVEL_MAX && p.total + velN <= max && p.st.every(s => s.n <= teto)) return false;
         const n = p.st.map(() => 0), final = []; let usados = 0;
@@ -1679,7 +1687,7 @@
     const outroJogador = () => { try { const l = foto.method("get_PlayerListOthers", 0).invoke(); return l.isNull() || l.length < 1 ? null : l.get(0); } catch (e) { return null; } };
     function temMod() { const o = outroJogador(); return !!o && lerProp(o, "TT2M") === COMBINADO; }
     function marcarMod() {
-        try { const p = lista(jogador().method("get_activeParty").invoke()), i = p.findIndex(c => uidChip(c.field("_modChip").value) === CHIP_NOVO); foto.method("SetPlayerCustomProperties", 1).invoke(tabela({ TT2M: COMBINADO, TT2C: String(i) })); } catch (e) { log("marcar mod", e); }
+        try { const p = lista(jogador().method("get_activeParty").invoke()), i = p.map((c, k) => uidChip(c.field("_modChip").value) === CHIP_NOVO ? k : -1).filter(k => k >= 0).join(",") || "-1"; foto.method("SetPlayerCustomProperties", 1).invoke(tabela({ TT2M: COMBINADO, TT2C: String(i) })); } catch (e) { log("marcar mod", e); }
     }
     for (const [m, n] of [["JoinRoom", 1], ["SearchForMatch", 1], ["CreateRoomForMatchmaking", 0], ["OnJoinedRoom", 0]]) T.gancho("TT2NetManager", m, n, { entra() { marcarMod(); } });
     const comEtiqueta = (id, nomeSala) => { const c = T.memoria.convidando, s = txt(Obj(nomeSala)); if (!c || !s || ETIQUETA.test(s) || txt(Obj(id)) !== c.id) return null; return S(s + etiqueta(c.e)).handle; };
@@ -1713,9 +1721,9 @@
     // ---- os dois celulares iguais: numero dos efeitos e sorteios ----
     // O jogo numera os efeitos na ordem em que aparecem em cada celular; com efeitos nos dois lados ao mesmo tempo a ordem sai trocada e um apaga o do outro.
     // Entre quem tem o mod, o numero passa a depender do dono do efeito (quem criou a sala ou quem entrou) e nao da ordem.
-    let juntos = false; const conta = [0, 0];
+    let juntos = !!T.memoria.juntos; const conta = T.memoria.conta = T.memoria.conta || [0, 0];   // na memoria: trocar o mod no meio da partida nao separa os dois
     const mestre = () => T.memoria.fingirOnline ? true : !!foto.method("get_IsMasterClient", 0).invoke();
-    T.gancho("BattleController", "Awake", 0, { entra() { conta[0] = conta[1] = 0; juntos = !!T.memoria.fingirOnline || naSala() && temMod(); if (juntos) { log("batalha entre dois com o mod"); if (naSala()) conferirVidas(); } } });
+    T.gancho("BattleController", "Awake", 0, { entra() { conta[0] = conta[1] = 0; juntos = T.memoria.juntos = !!T.memoria.fingirOnline || naSala() && temMod(); T.memoria.batata = { n: 0, m: 0, dono: null, dl: -1, desde: 0, dito: "" }; if (juntos) { log("batalha entre dois com o mod"); if (naSala()) conferirVidas(); } } });
     // so conta efeito que entrou de verdade: o jogo recusa repetidos (o acessorio tenta varias vezes) e contar a tentativa separava os numeros dos dois
     const colher = ger => { const n = Obj(ger).field("nextUid").value, l = Math.floor(n / 1000000) - 1; if (l === 0 || l === 1) conta[l] = Math.max(conta[l], n % 1000000); };
     const numerar = (ger, meu) => { colher(ger); const l = meu === mestre() ? 0 : 1; Obj(ger).field("nextUid").value = (l + 1) * 1000000 + conta[l]; };
@@ -1750,7 +1758,106 @@
             passo(); } catch (e) { log("vidas", e); } }), 500); passo();
     }
 
-    T.memoria.t = { marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
+    if (juntos && naSala() && emBatalha) conferirVidas();
+    // ---- batata quente: quem criou a sala decide com quem ela esta e quando explode; o outro celular segue ----
+    // lado: 0 comigo, 1 com o adversario, -1 no ar. Na rede: 0 = quem criou a sala
+    const batata = () => T.memoria.batata = T.memoria.batata || { n: 0, m: 0, dono: null, dl: -1, desde: 0, dito: "" };
+    const lugarBatata = l => batalha().field(l === 0 ? "playerActionMeter" : "enemyActionMeter").value.handle.add(0xa8).readPointer();
+    function ladoBatata(g) { const p = g.field("hotPotato").value; if (!T.vivo(p)) return -1; const h = p.method("get_transform").invoke().method("get_parent").invoke().handle; return h.equals(lugarBatata(0)) ? 0 : h.equals(lugarBatata(1)) ? 1 : -1; }
+    function levarBatata(g, l) { const t = g.field("hotPotato").value.method("get_transform").invoke(); t.method("SetParent", 2).invoke(Obj(lugarBatata(l)), false); t.method("set_localPosition").invoke(v3(0, 0, 0)); }
+    const contarBatata = (g, l) => { const B = batata(), s = `${B.n},${B.dl},${l}`; if (s === B.dito) return; B.dito = s; const r = naSala() ? sala() : null; if (r) r.method("SetCustomProperties", 3).invoke(tabela({ TT2B: s }), NADA, NADA); };
+    let sortearBatata = false;
+    T.gancho("ChallengeModeManager", "<HotPotatoRoutine>b__66_0", 0, { entra() { sortearBatata = juntos; if (juntos) batata().m++; }, sai() { sortearBatata = false; } });
+    { const s = C("UnityEngine.Random").method("Range", 2).overload("System.Single", "System.Single");   // com quem comeca: a mesma conta nos dois celulares
+      T.ouvintes.push(Interceptor.attach(s.virtualAddress, { onLeave() { if (!sortearBatata) return; const r = naSala() ? sala() : null, x = parseInt(Checksum.compute("sha256", (r ? txt(r.method("get_Name").invoke()) : "cpu") + ":" + batata().m).slice(0, 4), 16) % 2 === 0; this.context.s0 = x === mestre() ? 0.1 : 0.9; } })); }
+    { const mv = C("ChallengeModeManager").nested("<HotPotatoRoutine>d__66").method("MoveNext"); let olhei = 0, erros = 0;
+      T.ouvintes.push(Interceptor.attach(mv.virtualAddress, { onEnter(a) { this.g = null; if (!juntos) return; try {
+          const g = Obj(a[0]).field("<>4__this").value, f = g.field("currentPotatoTimer"), B = batata(); this.g = g; this.l = ladoBatata(g); this.t = f.value;
+          if (mestre()) return; const ag = Date.now(); if (ag - olhei > 200) { olhei = ag; const v = lerProp(sala(), "TT2B"); if (v) B.dono = v.split(",").map(Number); }
+          const D = B.dono; if (D && D[0] > B.n) { if (T.vivo(g.field("hotPotato").value)) { levarBatata(g, 1 - D[1]); this.l = 1 - D[1]; f.value = this.t = 0; } return; }
+          if (this.t < 0.25) f.value = this.t = 0.25;   // so explode quando quem criou a sala mandar
+          if (D && D[0] === B.n && D[2] >= 0 && this.l >= 0 && this.l !== 1 - D[2]) { if (!B.desde) B.desde = ag; else if (ag - B.desde > 1500) { log("batata acertada"); levarBatata(g, 1 - D[2]); B.desde = 0; } } else B.desde = 0;
+      } catch (e) { if (erros++ < 5) log("batata", e); } }, onLeave() { const g = this.g; if (!g) return; try {
+          const B = batata(), t = g.field("currentPotatoTimer").value; if (this.l >= 0 && t > this.t + 1) { B.n++; B.dl = this.l; log("batata explodiu:", this.l === 0 ? "comigo" : "com o adversario", B.n); }
+          if (mestre()) contarBatata(g, ladoBatata(g)); } catch (e) { if (erros++ < 5) log("batata", e); } } })); }
+
+    // =====================================================================================================
+    //  INVENTARIO DE CHIPS (Modo Veterano): todos os chips com - e +, igual ao editor
+    // =====================================================================================================
+    const CLIN = 8, CALT = 54, CTOPO = 199; let ci = null;
+    const CLASSES = { Cute: ["Fofura", "Cute"], DarkArts: ["Dark Arts", "Dark Arts"], Super: ["Super", "Super"], Tech: ["Tech", "Tech"], MartialArts: ["Artes Marciais", "Martial Arts"], Beast: ["Fera", "Beast"] };
+    function lerChips() {
+        const Lg = C("Language").method("Get", 2), t = k => { const x = k.isNull() ? null : Lg.invoke(k, S("ABILS,CHIPS,ACHVS,LDBS")); return !x || x.isNull() ? "" : x.content; }, qtd = new Map();
+        for (const i of lista(bolsa())) { const u = uidChip(i.field("item").value); if (u) qtd.set(u, (qtd.get(u) || 0) + i.field("count").value); }
+        const r = lista(bancoItens().field("_items").value).filter(d => T.vivo(d) && d.class.name === "ModChipDefinition").map(d => {
+            const u = uidChip(d), novo = u === CHIP_NOVO; let desc = ""; try { const x = novo ? null : C("TTGParseHelper").method("GetModChipDescription", 1).invoke(d); desc = novo ? CHAVES_CHIP.TT2MOD_ANTISTUN_D() : x.isNull() ? "" : x.content; } catch (e) { }
+            const cl = lista(d.field("_classRestrictions").value).map(c => { const n = String(c); return CLASSES[n] ? L(...CLASSES[n]) : n; });
+            return { d, uid: u, nome: (novo ? CHAVES_CHIP.TT2MOD_ANTISTUN_N() : t(d.field("_itemNameKey").value)) || String(u), desc: (cl.length ? L("Só ", "Only ") + cl.join(", ") + ". " : "") + desc.replace(/\s+/g, " "), n: qtd.get(u) || 0, orig: qtd.get(u) || 0 };
+        });
+        for (const i of r) i.busca = semAcento(i.nome + " " + i.desc); return r.sort((a, b) => (b.uid === CHIP_NOVO) - (a.uid === CHIP_NOVO) || a.uid - b.uid);
+    }
+    const mudouChip = () => ci.itens.filter(i => i.n !== i.orig);
+    function filtrarChips() { const b = semAcento(ci.busca); ci.vis = ci.itens.filter(i => (ci.aba === "todos" || (ci.aba === "tenho") === (i.orig > 0)) && (!b || i.busca.includes(b))); ci.pos = 0; ci.vel = 0; }
+    function retratoChip(pai) {   // o mesmo retrato que o jogo usa, sem o toque dele
+        const pf = C("UnityEngine.Resources").method("Load", 1).overload("System.String").invoke(S("Prefabs/GUI/ModChipGUI")); if (pf.isNull()) return null; let ori = null;
+        for (const t of todos(trans(Obj(pf.handle)))) { const p = pega(goDe(t), C("ModChipSelectPortrait").type.object); if (p) { ori = p; break; } } if (!ori) return null;
+        const g = copiar(goDe(ori)), t = trans(g); t.method("SetParent", 2).invoke(pai, false); lugar(g, 0, 0, 0); escala(g, 1); ligar(g, true); const p = pega(g, C("ModChipSelectPortrait").type.object);
+        for (const f of todos(t)) { goDe(f).method("set_layer").invoke(5); for (const c of ["UnityEngine.Collider2D", "UnityEngine.Animator"]) { const x = pega(goDe(f), C(c).type.object); if (x) x.method("set_enabled").invoke(false); } }
+        const b = p.field("bodyRenderer").value.method("get_bounds").invoke().method("get_size").invoke(), l = trans(goDe(p)).method("get_lossyScale").invoke(); ci.escChip = Math.max(b.field("x").value, b.field("y").value) / l.field("x").value; return { g, p };
+    }
+    function abrirChips() {
+        const ps = achar("PauseScreen")[0]; if (!ps || janelas.length) return;
+        const j = janela("TT2_Chips", 368, 690, L("Inventário de chips", "Mod chip inventory"), -440, () => { ci = null; animacoes.delete("chips"); }, trans(goDe(ps)).method("get_parent").invoke());
+        ci = { j, itens: lerChips(), aba: "todos", busca: "", pos: 0, vel: 0, linhas: [], abas: {} }; filtrarChips();
+        botaoUI(j.c, "Fechar", "vermelho", null, 158, 323, -30, 32, 30, sairChips, { icone: "menu_button_cancel", is: 0.42 });
+        [["todos", "Todos", "All"], ["tenho", "Tenho", "Owned"], ["falta", "Não tenho", "Missing"]].forEach(([k, pt, en], i) => { const x = -113 + 113 * i; ci.abas[k] = [botaoUI(j.c, "Aba", "roxo", L(pt, en), x, 281, -30, 108, 30, () => { ci.aba = k; filtrarChips(); pintarChips(); }, { tam: 15 }).go, botaoUI(j.c, "AbaSel", "verde", L(pt, en), x, 281, -30, 108, 30, () => { }, { tam: 15 }).go]; });
+        ci.tBusca = botaoUI(j.c, "Buscar", "azul", " ", -85, 246, -30, 166, 28, buscarChip, { tam: 14 }).texto; ci.tCont = texto(j.c, "Contagem", " ", 85, 246, -30, 160, 22, 14, 5, { cor: AMARELO });
+        for (const [y, h] of [[266, 76], [-255, 56]]) sprite(j.c, "Tampa", "color_white", -2, y, -28, 344, h, 5, [0.2, 0.2, 0.2, 0.2], COR_FUNDO);
+        for (let i = 0; i <= CLIN; i++) {
+            const g = vazio(j.c, "Linha", -6, CTOPO - i * CALT, -3, 5), t = trans(g); ligar(g, false); sprite(t, "Fundo", "menu_squad_square", 0, 0, 0, 336, CALT - 4, 5, [0.12, 0.2, 0.12, 0.2], [0.8, 0.8, 1]); const l = { g };
+            l.nome = texto(t, "Nome", " ", -32, 12, -2, 158, 20, 15, 5, { alinha: 513, min: 8 }); l.desc = texto(t, "Desc", " ", -32, -10, -2, 158, 25, 10, 5, { alinha: 513, quebra: true, min: 5, cor: [0.85, 0.88, 1] });
+            const muda = v => { if (ci.arrastando) return; const it = ci.vis[ci.linhas[i].n]; if (!it) return; const n = Math.max(0, Math.min(99, it.n + v)); if (n === it.n) return som("erro"); it.n = n; pintarChips(true); };
+            botaoUI(t, "Menos", "vermelho", "-", 72, 0, -3, 32, 32, () => muda(-1), { tam: 24 }); botaoUI(t, "Mais", "verde", "+", 146, 0, -3, 32, 32, () => muda(1), { tam: 24 });
+            l.n_ = botaoUI(t, "Numero", "azul", " ", 109, 0, -3, 38, 32, () => { if (!ci.arrastando && ci.vis[ci.linhas[i].n]) digitarChip(ci.vis[ci.linhas[i].n]); }, { tam: 18 }).texto;
+            ligar(g, true); try { l.ret = retratoChip(t); if (l.ret) { const k = 44 / (ci.escChip || 44); trans(l.ret.g).method("set_localScale").invoke(v3(k, k, k * 0.05)); lugar(l.ret.g, -141, 0, -4); } } catch (e) { log("retrato do chip", e); } ci.linhas.push(l);
+        }
+        ci.barra = sprite(j.c, "Barra", "color_white", 170, 28, -8, 6, 40, 5, [0.2, 0.2, 0.2, 0.2], AMARELO);
+        ci.bDesc = botaoUI(j.c, "Descartar", "vermelho", L("Descartar", "Discard"), -85, -298, -30, 164, 40, () => { for (const i of ci.itens) i.n = i.orig; pintarChips(); }, { tam: 18 }).go;
+        ci.tSalvar = botaoUI(j.c, "Salvar", "verde", " ", 85, -298, -30, 164, 40, salvarChips, { tam: 18 }).texto;
+        texto(j.c, "Dica", L("Para equipar, vá na torre e abra o boneco.", "To equip, open the figure in the tower."), 0, -256, -31, 330, 18, 12, 5, { cor: [0.85, 0.88, 1] });
+        naFrente(j); pintarChips(); animar("chips", rolarChips);
+    }
+    ACOES.TT2_Chips = () => abrirChips(); TEXTOS.TT2_Chips = ["Mod chip inventory", "Inventário de chips"];
+    function sairChips() { const n = mudouChip().length; if (!n) return ci.j.fechar(); perguntarNaPausa(L("Sair sem salvar?", "Leave without saving?"), L(`Você mudou ${n} ${n === 1 ? "chip" : "chips"} e ainda não salvou.`, `You changed ${n} ${n === 1 ? "chip" : "chips"} and haven't saved.`), L("Sair", "Leave"), () => { if (ci) ci.j.fechar(); }); }
+    function moverChips(tudo) {
+        const NL = CLIN + 1, max = Math.max(0, ci.vis.length - CLIN); ci.pos = Math.max(0, Math.min(max, ci.pos)); const topo = Math.floor(ci.pos);
+        for (let n = topo; n < topo + NL; n++) { const l = ci.linhas[n % NL], it = ci.vis[n]; if (tudo || l.n !== n) { l.n = n; ligar(l.g, !!it); if (it) { mudar(l.nome, it.nome); mudar(l.desc, it.desc); mudar(l.n_, String(it.n)); pintar(l.n_, it.n !== it.orig ? AMARELO : BRANCO); if (l.ret && l.de !== it.uid) { l.de = it.uid; try { l.ret.p.method("Init", 1).invoke(it.d); pintarChip(l.ret.p); } catch (e) { log("retrato", e); } } } } if (it) lugar(l.g, -6, CTOPO - (n - ci.pos) * CALT, -3); }
+        const alt = CLIN * CALT - 4, tam = max ? Math.max(30, alt * CLIN / ci.vis.length) : alt, meio = CTOPO + CALT / 2 - CLIN * CALT / 2; if (tudo) pega(ci.barra, C("tk2dSlicedSprite").type.object).method("set_dimensions").invoke(v2(6, tam)); lugar(ci.barra, 170, meio + alt / 2 - tam / 2 - (max ? (alt - tam) * ci.pos / max : 0), -8);
+    }
+    function pintarChips() {
+        if (!ci) return; const n = mudouChip().length; for (const k in ci.abas) { ligar(ci.abas[k][0], k !== ci.aba); ligar(ci.abas[k][1], k === ci.aba); }
+        mudar(ci.tBusca, ci.busca ? `"${ci.busca}"` : L("Buscar...", "Search...")); mudar(ci.tCont, `${ci.itens.reduce((a, i) => a + i.n, 0)} ${L("chips no total", "chips in total")}`); moverChips(true); ligar(ci.bDesc, n > 0); mudar(ci.tSalvar, n ? `${L("Salvar", "Save")} (${n})` : L("Salvar", "Save"));
+    }
+    function rolarChips() {   // arrastar a lista, com deslize
+        if (!ci) return false; if (janelas[janelas.length - 1] !== ci.j || T.memoria.teclado) { ci.dedo = null; return true; } const I = C("UnityEngine.Input"), agora = Date.now(), dt = Math.min(0.05, (agora - (ci.quando || agora)) / 1000); ci.quando = agora;
+        if (!I.method("GetMouseButton", 1).invoke(0)) { if (ci.dedo) { if (agora - ci.dedo.mexeu > 90) ci.vel = 0; ci.dedo = null; const eu = ci; setTimeout(() => { eu.arrastando = false; }, 120); } if (Math.abs(ci.vel) > 0.15) { const a = ci.pos; ci.pos += ci.vel * dt; ci.vel *= Math.exp(-3.2 * dt); moverChips(false); if (ci.pos === a) ci.vel = 0; } else ci.vel = 0; return true; }
+        const p = I.method("get_mousePosition", 0).invoke(), y = (p.field("y").value - C("UnityEngine.Screen").method("get_height", 0).invoke() / 2) * porPixel() / ci.j.cabe;
+        if (!ci.dedo) { ci.dedo = { y, ult: y, pos: ci.pos, lista: y < 228 && y > -228, mexeu: agora }; if (Math.abs(ci.vel) > 1) ci.arrastando = true; ci.vel = 0; return true; } if (!ci.dedo.lista) return true;
+        const d = y - ci.dedo.y; if (Math.abs(d) > 8) ci.arrastando = true; if (!ci.arrastando) return true; if (y !== ci.dedo.ult) { if (dt > 0) ci.vel = ci.vel * 0.4 + (y - ci.dedo.ult) / CALT / dt * 0.6; ci.dedo.ult = y; ci.dedo.mexeu = agora; } ci.pos = ci.dedo.pos + d / CALT; moverChips(false); return true;
+    }
+    function tecladoChip(ini, tipo, dica, fim) {
+        if (T.memoria.teclado) return; const k = T.memoria.teclado = C("UnityEngine.TouchScreenKeyboard").method("Open", 8).invoke(S(ini), tipo, false, false, false, false, S(dica), 40); let ref = null; try { ref = k.ref(false); } catch (e) { }
+        animar("tecladoChip", () => { const n = inteiro(k.method("get_status").invoke()); if (n === 0) return true; T.memoria.teclado = null; if (n !== 2 && ci) fim(k.method("get_text").invoke().content.trim()); if (ref) try { ref.free(); } catch (e) { } return false; });
+    }
+    const buscarChip = () => tecladoChip(ci.busca, 0, L("Buscar chip", "Search chip"), s => { ci.busca = s; filtrarChips(); pintarChips(); });
+    const digitarChip = it => tecladoChip(String(it.n), 4, L("Quantidade (0 a 99)", "Amount (0 to 99)"), s => { const n = parseInt(s.replace(/\D/g, ""), 10); if (n >= 0) it.n = Math.min(99, n); pintarChips(); });
+    function salvarChips() {
+        const m = mudouChip(); if (!m.length) return som("erro"); const j = jogador();
+        for (const i of m) { const mt = j.method(i.n > i.orig ? "AddItem" : "RemoveItem", 2).overload("ItemDefinition", "System.Int32"); for (let k = Math.abs(i.n - i.orig); k > 0; k--) mt.invoke(i.d, 1); log("chip", i.nome, i.orig, "->", i.n); i.orig = i.n; }
+        salvarSemChip(); SU().method("Save", 0).invoke(); som("clique"); pintarChips(); mudar(ci.tSalvar, L("Salvo!", "Saved!"));
+    }
+
+    T.memoria.t = { abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
     if (achar("BattleController").length) { emBatalha = true; ajustarFator(); }
     for (const o of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("DebugEditorOnly").type.object)) { const g = goDe(o); if (nome(g) !== "Debug") tratar(g); }
     for (const p of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("PauseScreen").type.object)) arrumarPausa(p);
