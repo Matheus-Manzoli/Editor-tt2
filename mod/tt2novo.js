@@ -1,4 +1,4 @@
-//TT2MOD v=4 sha=746f9a848abc6378b9b2c2a7f811b05bfd235f568801fc85523f0143cac33fa9
+//TT2MOD v=5 sha=e44383124c8a5c5207564462f9fefdb53d12599537c03820134919482db1036d
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -1423,7 +1423,7 @@
         [3, "Baile!", "Dance Party!", "Todo mundo dançando!", "Everybody dance!", true],
         [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle.", true],
         [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle.", true],
-        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!"],
+        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!", true],
         [8, "Esquadrão Surpresa", "Surprise Squad", "Os bonecos da batalha são sorteados.", "The figs for this battle are random.", true]
     ].map(m => ({ tipo: m[0], curto: ({ 0: L("CORINGA", "JOKER"), 1: "TOFU", 2: "WAFFLE", 3: L("BAILE", "DANCE"), 4: L("SR. FRIO", "MR. FREEZE"), 5: L("BATATA", "POTATO"), 6: L("TROCADOR", "FLIPPER"), 8: L("SURPRESA", "SURPRISE"), 9: L("CLASSE", "CLASSY") })[m[0]], nome: L(m[1], m[2]), desc: L(m[3], m[4]), pronto: !!m[5] }));
     const ICONES = ["jokerlaugh", "crazytofu", "wafflemania", "danceparty", "freezeskillchill", "hotpotato", "figflipper", "bossfight", "surprisesquad", "keepitclassy"];
@@ -1722,7 +1722,7 @@
     // O jogo numera os efeitos na ordem em que aparecem em cada celular; com efeitos nos dois lados ao mesmo tempo a ordem sai trocada e um apaga o do outro.
     // Entre quem tem o mod, o numero passa a depender do dono do efeito (quem criou a sala ou quem entrou) e nao da ordem.
     let juntos = !!T.memoria.juntos; const conta = T.memoria.conta = T.memoria.conta || [0, 0];   // na memoria: trocar o mod no meio da partida nao separa os dois
-    const mestre = () => T.memoria.fingirOnline ? true : !!foto.method("get_IsMasterClient", 0).invoke();
+    const mestre = () => T.memoria.fingirOnline ? !T.memoria.fingirBatata : !!foto.method("get_IsMasterClient", 0).invoke();
     T.gancho("BattleController", "Awake", 0, { entra() { conta[0] = conta[1] = 0; juntos = T.memoria.juntos = !!T.memoria.fingirOnline || naSala() && temMod(); T.memoria.batata = { n: 0, m: 0, dono: null, dl: -1, desde: 0, dito: "" }; if (juntos) { log("batalha entre dois com o mod"); if (naSala()) conferirVidas(); } } });
     // so conta efeito que entrou de verdade: o jogo recusa repetidos (o acessorio tenta varias vezes) e contar a tentativa separava os numeros dos dois
     const colher = ger => { const n = Obj(ger).field("nextUid").value, l = Math.floor(n / 1000000) - 1; if (l === 0 || l === 1) conta[l] = Math.max(conta[l], n % 1000000); };
@@ -1773,7 +1773,7 @@
     { const mv = C("ChallengeModeManager").nested("<HotPotatoRoutine>d__66").method("MoveNext"); let olhei = 0, erros = 0;
       T.ouvintes.push(Interceptor.attach(mv.virtualAddress, { onEnter(a) { this.g = null; if (!juntos) return; try {
           const g = Obj(a[0]).field("<>4__this").value, f = g.field("currentPotatoTimer"), B = batata(); this.g = g; this.l = ladoBatata(g); this.t = f.value;
-          if (mestre()) return; const ag = Date.now(); if (ag - olhei > 200) { olhei = ag; const v = lerProp(sala(), "TT2B"); if (v) B.dono = v.split(",").map(Number); }
+          if (mestre()) return; const ag = Date.now(); if (ag - olhei > 200) { olhei = ag; const v = T.memoria.fingirBatata || (naSala() ? lerProp(sala(), "TT2B") : null); if (v) B.dono = v.split(",").map(Number); }
           const D = B.dono; if (D && D[0] > B.n) { if (T.vivo(g.field("hotPotato").value)) { levarBatata(g, 1 - D[1]); this.l = 1 - D[1]; f.value = this.t = 0; } return; }
           if (this.t < 0.25) f.value = this.t = 0.25;   // so explode quando quem criou a sala mandar
           if (D && D[0] === B.n && D[2] >= 0 && this.l >= 0 && this.l !== 1 - D[2]) { if (!B.desde) B.desde = ag; else if (ag - B.desde > 1500) { log("batata acertada"); levarBatata(g, 1 - D[2]); B.desde = 0; } } else B.desde = 0;
