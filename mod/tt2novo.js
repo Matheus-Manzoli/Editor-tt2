@@ -1,4 +1,4 @@
-//TT2MOD v=5 sha=e44383124c8a5c5207564462f9fefdb53d12599537c03820134919482db1036d
+//TT2MOD v=6 sha=4eb907bf5650b52d293ccfbfa2499e53330cd1462b16417332e3c55085407293
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -1691,7 +1691,7 @@
     }
     for (const [m, n] of [["JoinRoom", 1], ["SearchForMatch", 1], ["CreateRoomForMatchmaking", 0], ["OnJoinedRoom", 0]]) T.gancho("TT2NetManager", m, n, { entra() { marcarMod(); } });
     const comEtiqueta = (id, nomeSala) => { const c = T.memoria.convidando, s = txt(Obj(nomeSala)); if (!c || !s || ETIQUETA.test(s) || txt(Obj(id)) !== c.id) return null; return S(s + etiqueta(c.e)).handle; };
-    T.gancho("TT2NetManager", "CreateRoomForFriendBattle", 2, { entra(a) { marcarMod(); const n = comEtiqueta(a[1], a[2]); if (n) { a[2] = n; log("sala com regra:", T.memoria.convidando.e.m.nome); } } });
+    T.gancho("TT2NetManager", "CreateRoomForFriendBattle", 2, { entra(a) { marcarMod(); const n = comEtiqueta(a[1], a[2]); T.memoria.minhaSala = { t: Date.now(), e: n ? T.memoria.convidando.e : { modo: "normal" } }; if (n) { a[2] = n; log("sala com regra:", T.memoria.convidando.e.m.nome); } } });
     T.gancho("TT2NetChat", "SendBattleRequest", 3, { entra(a) { const n = comEtiqueta(a[1], a[2]); if (n) { a[2] = n; log("convite com regra"); } } });
     // batalhar com amigo de verdade: abre o menu; quem ja mandou convite para voce e aceito direto
     let passarConvite = false;
@@ -1705,7 +1705,11 @@
     // chegou na tela antes da batalha com os dois na sala: liga a regra nos dois celulares, ou em nenhum
     const avisoSala = s => setTimeout(() => nativo(() => { try { const go = goDe(texto(C("GUICamera").method("get_instance").invoke().method("get_anchorMiddleCenter").invoke(), "TT2_AvisoSala", s, 0, -150, -480, 330, 46, 19, 5, { cor: AMARELO, quebra: true })), fim = Date.now() + 6000; animar("avisosala", () => { if (!T.vivo(go)) return false; if (Date.now() < fim) return true; destruir(go); return false; }); } catch (e) { log("aviso sala", e); } }), 2500);
     function prepararOnline() {
-        limparRegra(); const r = sala(), e = r ? lerRegra(txt(r.method("get_Name").invoke())) : null; log("sala: regra", e ? e.modo + " " + e.m.nome : "nenhuma", "| adversario com mod:", temMod()); if (!e) return;
+        limparRegra(); const r = sala(), e = r ? lerRegra(txt(r.method("get_Name").invoke())) : null; log("sala: regra", e ? e.modo + " " + e.m.nome : "nenhuma", "| adversario com mod:", temMod());
+        // os dois convidaram ao mesmo tempo: o jogo larga a minha sala e entra na do outro, com a regra dele. Avisa, senao parece defeito
+        const minha = T.memoria.minhaSala; T.memoria.minhaSala = null;
+        if (r && minha && Date.now() - minha.t < 180000 && !foto.method("get_IsMasterClient", 0).invoke() && etiqueta(minha.e) !== etiqueta(e)) { const o = outroJogador(), q = (o && txt(o.method("get_NickName").invoke())) || L("seu amigo", "your friend"); log("convites cruzados: valeu o do outro"); avisoSala(L("Vocês dois convidaram. Valeu o convite de ", "You both invited. Using the invite from ") + q + ": " + nomeModo(e || { modo: "normal" }) + "."); }
+        if (!e) return;
         const o = outroJogador(), quem = (o && txt(o.method("get_NickName").invoke())) || L("Seu amigo", "Your friend");
         if (!temMod()) return avisoSala(L("Seu amigo está sem o nosso apk ou com versão antiga: batalha normal.", "Your friend doesn't have our app or has an old version: normal battle."));
         const convidado = !foto.method("get_IsMasterClient", 0).invoke();
@@ -1733,7 +1737,20 @@
     // qual habilidade o waffle tapa: sorteio com a mesma semente nos dois
     const semear = n => C("UnityEngine.Random").method("InitState", 1).invoke(n);
     T.gancho("AbilityBlocker", "InitEffect", 0, { entra(a) { if (juntos) { this.s = true; semear(Obj(a[0]).method("get_uid").invoke() * 31 + 7); } }, sai() { if (this.s) semear(Date.now() & 0x7fffffff); } });
-    // Trocador: cada um sorteia so o seu; a troca do outro chega pela rede
+    // Trocador: cada um sorteia so o seu; a troca do outro chega pela rede.
+    // O jogo trocava com SelectCharacter, que so muda neste celular. SelectIndex e o caminho do arrastar o retrato: avisa o outro e espera o ok dele.
+    function trocarPelaRede(alvo) {
+        const b = batalha(), ps = b.field("playerPortraits").value, i = lista(ps.field("portraits").value).findIndex(p => { const c = p.field("_character").value; return !c.isNull() && c.handle.equals(alvo.handle); });
+        if (i < 0) return log("trocador: retrato nao achado"); log("trocador: pedindo troca", i); ps.method("SelectIndex", 1).invoke(i);
+        const ini = Date.now(); let livre = 0;
+        const ver = () => setTimeout(() => nativo(() => { try {
+            if (!juntos || !naSala() || !T.vivo(ps) || !T.vivo(b) || b.field("_battleEnded").value) return;
+            if (ps.field("_selectedCharacter").value.handle.equals(alvo.handle)) return log("trocador: trocou");
+            if (b.method("get_waiting").invoke()) livre = 0; else if (!livre) livre = Date.now();
+            if (livre && Date.now() - livre > 700) { log("trocador: recusada, tenta de novo"); const g = achar("ChallengeModeManager")[0]; if (g) g.field("playerSwapDirty").value = true; return; }
+            if (Date.now() - ini < 15000) ver(); } catch (e) { log("trocador", e); } }), 250); ver();
+    }
+    T.gancho("ChallengeModeManager", "GetPlayerSwapCharacter", 0, { sai(r) { if (!juntos || !naSala() || r.isNull()) return; const c = breve(Obj(ptr(r.toString()))); r.replace(NADA); T.principal(() => nativo(() => { try { trocarPelaRede(c); } catch (e) { log("trocador", e); } })); } });
     T.gancho("ChallengeModeManager", "GetEnemySwapCharacter", 0, { sai(r) { if (juntos && !T.memoria.fingirOnline) r.replace(NADA); } });
 
     // erro do proprio jogo: a confirmacao antiga do acessorio fica na tabela e a proxima quebra ("same key"), e o acessorio para de funcionar
