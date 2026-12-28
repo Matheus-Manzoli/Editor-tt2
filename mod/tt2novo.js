@@ -1,4 +1,4 @@
-//TT2MOD v=2 sha=e146d94f2b76078a2657bcfedf872e332f359cc7a54a2ddb87113fe686a5405c
+//TT2MOD v=3 sha=3ab654e002447e3aafc5e610577cb2192eb05d872418b2a3d2bbfdc33bc151cc
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -1452,14 +1452,14 @@
         texto(j.c, "Contra", L("Contra ", "Against ") + amigo, 0, 88, -3, 300, 24, 18, 5);
         const op = (y, est, tit, sub, f) => { botaoUI(j.c, "Opcao", est, tit, 0, y, -4, 290, 36, f, { tam: 19 }); texto(j.c, "Sub", sub, 0, y - 26, -4, 300, 16, 11, 5, { cor: [0.85, 0.88, 1] }); };
         op(58, "verde", L("Normal", "Normal"), L("Do jeito que o jogo sempre foi", "The way the game has always been"), () => { j.fechar(); aoEscolher({ modo: "normal" }); });
-        op(-2, "roxo", L("Aleatório", "Random"), MODIF.filter(m => m.pronto).length < 2 && !simulado() ? L("Em breve", "Coming soon") : L("Você gira a roleta e os dois veem o resultado", "You spin the roulette and both see the result"), () => { const ps = MODIF.filter(m => m.pronto); if (ps.length < 2 && !simulado()) return som("erro"); j.fechar(); aoEscolher({ modo: "roleta", m: simulado() ? undefined : ps[Math.floor(Math.random() * ps.length)] }); });
+        op(-2, "roxo", L("Aleatório", "Random"), MODIF.filter(m => m.pronto).length < 2 && !simulado() ? L("Em breve", "Coming soon") : L("Você gira a roleta e os dois veem o resultado", "You spin the roulette and both see the result"), () => { const ps = MODIF.filter(m => m.pronto); if (ps.length < 2 && !simulado()) return som("erro"); j.fechar(); aoEscolher({ modo: "roleta", m: ps[Math.floor(Math.random() * ps.length)] }); });
         op(-62, "amarelo", L("Escolher modificador", "Choose a modifier"), L("Você decide a regra da batalha", "You decide the battle rule"), () => { j.fechar(); escolherModificador(amigo, aoEscolher); });
     }
     function escolherModificador(amigo, aoEscolher) {
         const j = janela("TT2_Modificador", 356, 360, L("Modificadores", "Modifiers"), -330, null); j.voltar = () => { j.fechar(); escolherModo(amigo, aoEscolher); };
         botaoUI(j.c, "Fechar", "vermelho", null, 152, 159, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
         let sel = null; const nomeT = texto(j.c, "Nome", " ", 0, -34, -4, 320, 28, 21, 5, { cor: AMARELO, min: 10 }), descT = texto(j.c, "Desc", L("Toque em um para ver o que ele faz", "Tap one to see what it does"), 0, -64, -4, 310, 34, 14, 5, { quebra: true, min: 8 });
-        const pronto = m => m.pronto || simulado(), bot = botaoUI(j.c, "Escolher", "verde", L("Escolher", "Choose"), 0, -108, -4, 170, 38, () => { if (!sel || !pronto(sel)) return som("erro"); j.fechar(); aoEscolher({ modo: "fixo", m: sel }); }, { tam: 20 }); ligar(bot.go, false);
+        const pronto = m => m.pronto, bot = botaoUI(j.c, "Escolher", "verde", L("Escolher", "Choose"), 0, -108, -4, 170, 38, () => { if (!sel || !pronto(sel)) return som("erro"); j.fechar(); aoEscolher({ modo: "fixo", m: sel }); }, { tam: 20 }); ligar(bot.go, false);
         const gs = MODIF.map((m, i) => {
             const x = (i < 5 ? -132 : -99) + 66 * (i % 5), y = 98 - 74 * Math.floor(i / 5), g = icone(j.c, m.tipo, x, y, -4, 64), base = g.method("get_transform").invoke().method("get_localScale").invoke().field("x").value;
             if (!pronto(m)) for (const f of filhos(trans(g))) pega(goDe(f), C("tk2dSprite").type.object).method("set_color").invoke(cor(0.4, 0.4, 0.45));
@@ -1599,8 +1599,7 @@
     function chipNaPartida(bc) {
         const meus = lista(bc.field("_playerParty").value), dele = lista(bc.field("_enemyParty").value), on = naSala(); if (on && !temMod()) return false;   // contra o jogo original o chip fica desligado
         if (meus.concat(on ? [] : dele).some(c => uidChip(c.field("_modChip").value) === CHIP_NOVO && vivoCh(c))) return true; if (!on) return false;
-        const i = Number(lerProp(outroJogador(), "TT2C")), o = C("TT2NetManager").method("get_Instance").invoke().method("get_otherNetworkPlayer").invoke(); if (!(i >= 0) || o.isNull()) return false;
-        const f = lista(o.method("get_Figures").invoke())[i]; return !!f && dele.some(c => c.handle.equals(f.handle) && vivoCh(c));
+        const i = Number(lerProp(outroJogador(), "TT2C")); return i >= 0 && dele.some(c => c.method("get_uid").invoke() === i && vivoCh(c));   // na rede, o uid do boneco e o lugar dele no time do dono
     }
     T.gancho("CharacterModChipSlot", "HandleOnFirstActive", 1, { entra(a) {
         const s = Obj(a[0]); if (uidChip(s.field("_modChip").value) !== CHIP_STUN || !s.field("_character").value.handle.equals(a[1])) return;
@@ -1672,7 +1671,7 @@
     // =====================================================================================================
     const COMBINADO = "1", ETIQUETA = /~TT2M(\d)([fr])(\d)$/;
     const lerRegra = n => { const x = ETIQUETA.exec(n || ""); if (!x || x[1] !== COMBINADO) return null; const m = MODIF.find(k => k.tipo === Number(x[3])); return m ? { modo: x[2] === "f" ? "fixo" : "roleta", m } : null; };
-    const etiqueta = e => e && e.modo !== "normal" ? `~TT2M${COMBINADO}${e.modo === "fixo" ? "f" : "r"}${e.m.tipo}` : "";
+    const etiqueta = e => e && e.m && e.modo !== "normal" ? `~TT2M${COMBINADO}${e.modo === "fixo" ? "f" : "r"}${e.m.tipo}` : "";
     const txt = o => !o || o.isNull() ? null : new Il2Cpp.String(o.handle).content;
     const tabela = o => { const h = breve(foto.method("SetPlayerCustomProperties", 1).parameters[0].type.class.alloc()); h.method(".ctor", 0).invoke(); for (const k in o) h.method("set_Item", 2).invoke(S(k), S(o[k])); return h; };
     const lerProp = (dono, k) => { try { const h = dono.method("get_CustomProperties").invoke(); if (h.isNull()) return null; return txt(h.method("get_Item", 1).invoke(S(k))); } catch (e) { return null; } };
@@ -1716,16 +1715,40 @@
     // Entre quem tem o mod, o numero passa a depender do dono do efeito (quem criou a sala ou quem entrou) e nao da ordem.
     let juntos = false; const conta = [0, 0];
     const mestre = () => T.memoria.fingirOnline ? true : !!foto.method("get_IsMasterClient", 0).invoke();
-    T.gancho("BattleController", "Awake", 0, { entra() { conta[0] = conta[1] = 0; juntos = !!T.memoria.fingirOnline || naSala() && temMod(); if (juntos) log("batalha entre dois com o mod"); } });
-    const numerar = (ger, meu) => { const l = meu === mestre() ? 0 : 1; Obj(ger).field("nextUid").value = (l + 1) * 1000000 + conta[l]++; };
+    T.gancho("BattleController", "Awake", 0, { entra() { conta[0] = conta[1] = 0; juntos = !!T.memoria.fingirOnline || naSala() && temMod(); if (juntos) { log("batalha entre dois com o mod"); if (naSala()) conferirVidas(); } } });
+    // so conta efeito que entrou de verdade: o jogo recusa repetidos (o acessorio tenta varias vezes) e contar a tentativa separava os numeros dos dois
+    const colher = ger => { const n = Obj(ger).field("nextUid").value, l = Math.floor(n / 1000000) - 1; if (l === 0 || l === 1) conta[l] = Math.max(conta[l], n % 1000000); };
+    const numerar = (ger, meu) => { colher(ger); const l = meu === mestre() ? 0 : 1; Obj(ger).field("nextUid").value = (l + 1) * 1000000 + conta[l]; };
     const batalha = () => C("BattleController").method("get_instance").invoke();
-    T.gancho("StatusEffectManager", "AddActionMeterStatusEffect", 2, { entra(a) { if (juntos) numerar(a[0], batalha().field("playerActionMeter").value.handle.equals(a[1])); } });
-    T.gancho("StatusEffectManager", "AddCharacterStatusEffect", 2, { entra(a) { if (juntos) numerar(a[0], lista(batalha().field("_playerParty").value).some(c => c.handle.equals(a[1]))); } });
+    T.gancho("StatusEffectManager", "AddActionMeterStatusEffect", 2, { entra(a) { if (juntos) { this.g = a[0]; numerar(a[0], batalha().field("playerActionMeter").value.handle.equals(a[1])); } }, sai() { if (this.g) colher(this.g); } });
+    T.gancho("StatusEffectManager", "AddCharacterStatusEffect", 2, { entra(a) { if (juntos) { this.g = a[0]; numerar(a[0], lista(batalha().field("_playerParty").value).some(c => c.handle.equals(a[1]))); } }, sai() { if (this.g) colher(this.g); } });
     // qual habilidade o waffle tapa: sorteio com a mesma semente nos dois
     const semear = n => C("UnityEngine.Random").method("InitState", 1).invoke(n);
     T.gancho("AbilityBlocker", "InitEffect", 0, { entra(a) { if (juntos) { this.s = true; semear(Obj(a[0]).method("get_uid").invoke() * 31 + 7); } }, sai() { if (this.s) semear(Date.now() & 0x7fffffff); } });
     // Trocador: cada um sorteia so o seu; a troca do outro chega pela rede
     T.gancho("ChallengeModeManager", "GetEnemySwapCharacter", 0, { sai(r) { if (juntos && !T.memoria.fingirOnline) r.replace(NADA); } });
+
+    // erro do proprio jogo: a confirmacao antiga do acessorio fica na tabela e a proxima quebra ("same key"), e o acessorio para de funcionar
+    { const mv = C("Accessory").nested("<WaitForTickConfirm>d__33").method("MoveNext"); T.ouvintes.push(Interceptor.attach(mv.virtualAddress, { onEnter(a) { try {
+        const r = Obj(a[0]); if (r.field("<>1__state").value !== 0) return; const d = r.field("<>4__this").value.field("waitForTickActions").value, i = r.field("effectIndex").value;
+        if (!d.isNull() && d.method("ContainsKey", 1).invoke(i)) { d.method("Remove", 1).invoke(i); log("acessorio destravado"); } } catch (e) { log("acessorio", e); } } })); }
+    // ---- vida igual nos dois: cada celular manda a vida dos seus bonecos; diferenca parada por 2,5 s e corrigida pelo dono. Morto em um lado e morto nos dois ----
+    let vigia = 0;
+    function conferirVidas() {
+        const meu = ++vigia, vida = c => c.method("get_hitPoints").invoke(); let mandado = "", loc = "", rem = "", tl = 0, tr = 0;
+        const passo = () => setTimeout(() => nativo(() => { try {
+            if (meu !== vigia || !naSala()) return; const b = achar("BattleController")[0]; if (!b) { if (emBatalha) passo(); return; } if (b.field("_battleEnded").value) return; if (!b.field("_battleStarted").value) return passo();
+            const eu = mestre() ? 0 : 1, m = lista(b.field("_playerParty").value), d = lista(b.field("_enemyParty").value), s = sala(), ag = Date.now(), vm = m.map(vida), vd = d.map(vida);
+            const t = vm.join(",") + "|" + vd.map(v => v > 0 ? 1 : 0).join(""); if (t !== mandado) { mandado = t; s.method("SetCustomProperties", 3).invoke(tabela({ ["TT2V" + eu]: t }), NADA, NADA); }
+            const r = lerProp(s, "TT2V" + (1 - eu)), l = vm.join() + "/" + vd.join(); if (l !== loc || b.method("get_waiting").invoke()) { loc = l; tl = ag; } if (r !== rem) { rem = r; tr = ag; }
+            if (r && ag - tl > 2500 && ag - tr > 2500) {
+                const [v, vivos] = r.split("|"), rv = v.split(",").map(Number); if (rv.length === d.length && vivos.length === m.length) {
+                    d.forEach((c, i) => { if (vd[i] > 0 && rv[i] !== vd[i]) { log("vida acertada: dele", i, vd[i], "->", rv[i]); c.method("set_hitPoints", 1).invoke(rv[i]); } });
+                    m.forEach((c, i) => { if (vm[i] > 0 && vivos[i] === "0" && ag - tl > 4000) { log("vida acertada: meu", i, vm[i], "-> 0 (ja morreu no outro celular)"); c.method("set_hitPoints", 1).invoke(0); } });
+                }
+            }
+            passo(); } catch (e) { log("vidas", e); } }), 500); passo();
+    }
 
     T.memoria.t = { marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
     if (achar("BattleController").length) { emBatalha = true; ajustarFator(); }
