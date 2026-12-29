@@ -1,4 +1,4 @@
-//TT2MOD v=10 sha=99d1f370eb88a21857ca47866eb96bf48620626e496c51aa75195c4b22e80a7b
+//TT2MOD v=11 sha=28a3e6e3b1e1eac5457acf639ca8d8f54ebdefcf6244850b2d43317d6890a5cd
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -999,28 +999,58 @@
     function desfazerMissoes() { const b = T.memoria.antesMissoes; if (!b) return; T.memoria.antesMissoes = null; arq.gravar(caminhoSave(), b); SU().method("LoadSaveFile", 0).invoke(); jogador().method("Load", 0).invoke(); log("missoes desfeitas"); recarregarCidade(); }
 
     // =====================================================================================================
-    //  MUSICA DA ARENA RADICAL ("Night Begins to Shine"): ingles ou portugues, e opcao de tocar em todos os cenarios
+    //  MUSICA DE BATALHA: a original, a versao em portugues ou as que a pessoa adicionar (MP3, OGG, WAV); uma so ou sorteio entre as marcadas
     // =====================================================================================================
     const prefMus = (k, v) => { if (v === undefined) return PP.method("GetInt", 2).invoke(S("TT2MOD_" + k), 0) === 1; PP.method("SetInt", 2).invoke(S("TT2MOD_" + k), v ? 1 : 0); PP.method("Save", 0).invoke(); };
-    function baixarMusica() {   // le o MP3 uma vez e guarda na memoria
-        if (T.memoria.mp3) return; abrirPasta(); const local = base + "/musica_pt.mp3", tem = arq.ler(local); const dir = C("UnityEngine.Application").method("get_dataPath").invoke().content;
-        const url = tem && tem.byteLength > 1000 ? "file://" + local : "jar:file://" + dir + "!/assets/tt2mod/musica_pt.mp3";
-        const w = C("UnityEngine.WWW").alloc(); w.method(".ctor", 1).overload("System.String").invoke(S(url)); const m = T.memoria.mp3 = { w, raiz: w.ref(true), pronto: false }, ini = Date.now();
+    const FIXAS = [{ id: "en", nome: () => L("Night Begins to Shine (original)", "Night Begins to Shine (original)") }, { id: "pt", nome: () => L("A Noite Vai Brilhar (português)", "Night Begins to Shine (Portuguese)") }];
+    let mus = null;   // { minhas: [{ id, nome, tipo }], uma: id, varias: [ids], sortear }
+    function lerMusicas() {
+        if (mus) return mus; abrirPasta(); arq.pasta(base + "/musicas"); let d = null; try { d = JSON.parse(arq.lerTexto(base + "/musicas.json")); } catch (e) { }
+        const pt = prefMus("MUSICA_PT") ? "pt" : "en"; d = d && typeof d === "object" ? d : {};
+        mus = { minhas: (Array.isArray(d.minhas) ? d.minhas : []).filter(m => m && /^s[a-z0-9]+$/.test(m.id) && [13, 14, 20].includes(m.tipo)), uma: d.uma || pt, varias: Array.isArray(d.varias) ? d.varias : [], sortear: !!d.sortear };
+        const ha = todasMusicas().map(m => m.id); if (!ha.includes(mus.uma)) mus.uma = pt; mus.varias = mus.varias.filter(i => ha.includes(i)); return mus;
+    }
+    const todasMusicas = () => [...FIXAS.map(m => ({ id: m.id, nome: m.nome(), fixa: true })), ...mus.minhas];
+    const gravarMusicas = () => arq.gravar(base + "/musicas.json", JSON.stringify(mus));
+    // tipo pelo conteudo, nao pelo nome: 13 MP3, 14 OGG, 20 WAV (numeros do Unity); 0 = o jogo nao toca
+    function tipoMusica(b) {
+        if (!b || b.byteLength < 5000) return 0; const u = new Uint8Array(b, 0, 80), s = String.fromCharCode(...u);
+        if (s.startsWith("ID3") || u[0] === 0xff && (u[1] & 0xe0) === 0xe0 && (u[1] >> 1 & 3) === 1) return 13;
+        if (s.startsWith("OggS")) return s.includes("vorbis") ? 14 : 0; return s.startsWith("RIFF") && s.slice(8, 12) === "WAVE" ? 20 : 0;
+    }
+    const MU = T.memoria.musica = T.memoria.musica || { prox: null, atual: null, tocou: 0 };   // atual = a que esta tocando; prox = a da proxima batalha, ja lida
+    function soltarMusica(m) { if (!m) return; try { if (m.clip && T.vivo(m.clip)) destruir(m.clip); if (m.raizClip) m.raizClip.free(); if (m.raiz) m.raiz.free(); } catch (e) { log("soltar musica", e); } }
+    function sortearMusica() {
+        lerMusicas(); if (!mus.sortear || !mus.varias.length) return mus.uma;
+        const ult = MU.atual ? MU.atual.id : MU.ultima, op = mus.varias.length > 1 ? mus.varias.filter(i => i !== ult) : mus.varias; return op[Math.floor(Math.random() * op.length)];
+    }
+    function prepararMusica() {   // escolhe e le do disco a musica da proxima batalha
+        const id = sortearMusica(); if (MU.prox && MU.prox.id === id) return; if (MU.prox && MU.prox !== MU.atual) soltarMusica(MU.prox); MU.prox = null;
+        if (id === "en") { MU.prox = { id, pronto: true }; return; } if (MU.atual && MU.atual.id === id && MU.atual.pronto) { MU.prox = MU.atual; return; }
+        const minha = mus.minhas.find(m => m.id === id), local = minha ? `${base}/musicas/${id}` : base + "/musica_pt.mp3", tem = !minha && arq.ler(local);
+        const url = minha || tem && tem.byteLength > 1000 ? "file://" + local : "jar:file://" + C("UnityEngine.Application").method("get_dataPath").invoke().content + "!/assets/tt2mod/musica_pt.mp3";
+        const w = C("UnityEngine.WWW").alloc(); w.method(".ctor", 1).overload("System.String").invoke(S(url)); const m = MU.prox = { id, tipo: minha ? minha.tipo : 13, w, raiz: w.ref(true), pronto: false }, ini = Date.now();
         const ver = () => T.principal(() => { try {
-            if (!w.method("get_isDone").invoke()) { if (Date.now() - ini < 30000) setTimeout(ver, 200); return; }
-            const er = w.method("get_error").invoke(); if (!er.isNull() && er.content) { log("musica pt nao abriu:", er.content, url); return; } m.pronto = true; log("musica pt pronta", Date.now() - ini, "ms");
+            if (MU.prox !== m) return; if (!w.method("get_isDone").invoke()) { if (Date.now() - ini < 30000) setTimeout(ver, 200); return; }
+            const er = w.method("get_error").invoke(); if (!er.isNull() && er.content) { log("musica nao abriu:", er.content, id); return; } m.pronto = true; log("musica pronta:", id, Date.now() - ini, "ms");
         } catch (e) { log("musica", e); } }); setTimeout(ver, 100);
     }
-    function novoClip() {
-        const m = T.memoria.mp3; if (!m || !m.pronto) { baixarMusica(); return null; }
-        if (!m.icall) m.icall = new NativeFunction(new NativeFunction(Process.getModuleByName("libil2cpp.so").getExportByName("il2cpp_resolve_icall"), "pointer", ["pointer"])(Memory.allocUtf8String("UnityEngine.Networking.WebRequestWWW::InternalCreateAudioClipUsingDH")), "pointer", ["pointer", "pointer", "bool", "bool", "int"], LIVRE);
-        const c = m.icall(m.w.field("_uwr").value.field("m_DownloadHandler").value, S("musica_pt.mp3"), 0, 1, 13); if (c.isNull()) return null;   // 13 = MP3; fica compactada na memoria
+    function novoClip(m) {
+        if (!MU.icall) MU.icall = new NativeFunction(new NativeFunction(Process.getModuleByName("libil2cpp.so").getExportByName("il2cpp_resolve_icall"), "pointer", ["pointer"])(Memory.allocUtf8String("UnityEngine.Networking.WebRequestWWW::InternalCreateAudioClipUsingDH")), "pointer", ["pointer", "pointer", "bool", "bool", "int"], LIVRE);
+        const c = MU.icall(m.w.field("_uwr").value.field("m_DownloadHandler").value, S("musica" + ({ 14: ".ogg", 20: ".wav" }[m.tipo] || ".mp3")), 0, 1, m.tipo); if (c.isNull()) return null;   // fica compactada na memoria
         if (m.clip && T.vivo(m.clip)) destruir(m.clip); if (m.raizClip) m.raizClip.free(); m.clip = Obj(c); m.raizClip = m.clip.ref(true); return m.clip;
     }
+    function musicaDaVez() {   // o jogo pode pedir a musica mais de uma vez na mesma batalha: nesse caso repete
+        const repete = MU.atual && Date.now() - MU.tocou < 20000; let m = repete ? MU.atual : MU.prox && MU.prox.pronto ? MU.prox : MU.atual;
+        if (!m || !m.pronto) { prepararMusica(); return null; }
+        if (m !== MU.atual) { const velha = MU.atual; MU.atual = m; MU.prox = null; if (velha) soltarMusica(velha); } else if (MU.prox === m) MU.prox = null;
+        if (!repete) { MU.tocou = Date.now(); MU.ultima = m.id; setTimeout(() => T.principal(() => { try { prepararMusica(); } catch (e) { log("proxima musica", e); } }), 21000); }
+        return m;
+    }
     T.gancho("GFAudioManager", "PlayClipFromResources", 8, { entra(a) {
-        this.k = null; if (a[1].isNull()) return; const p = new Il2Cpp.String(a[1]).content; if (!/music_nbts/.test(p) || !prefMus("MUSICA_PT")) return;
-        const c = novoClip(); if (!c) return; const d = Obj(a[0]).field("_preloadedClips").value, k = Obj(a[1]);
-        this.antes = d.method("ContainsKey").invoke(k) ? d.method("get_Item").invoke(k) : null; d.method("set_Item").invoke(k, c); this.d = d; this.k = k; log("tocando a versao em portugues");
+        this.k = null; if (a[1].isNull()) return; const p = new Il2Cpp.String(a[1]).content; if (!/music_nbts/.test(p)) return;
+        const m = musicaDaVez(); if (!m || m.id === "en") return; const c = novoClip(m); if (!c) return log("musica recusada pelo jogo:", m.id); const d = Obj(a[0]).field("_preloadedClips").value, k = Obj(a[1]);
+        this.antes = d.method("ContainsKey").invoke(k) ? d.method("get_Item").invoke(k) : null; d.method("set_Item").invoke(k, c); this.d = d; this.k = k; log("tocando:", m.id);
     }, sai() { if (!this.k) return; if (this.antes) this.d.method("set_Item").invoke(this.k, this.antes); else this.d.method("Remove", 1).invoke(this.k); } });
     function temaEmTodas() {
         const quer = prefMus("MUSICA_TODAS"), orig = T.memoria.temas = T.memoria.temas || {};
@@ -1029,23 +1059,81 @@
         }
     }
     T.gancho("BattleController", "Awake", 0, { entra() { temaEmTodas(); } });
-    function menuMusica(ctrl) {
+    const nomeMusica = () => { lerMusicas(); if (mus.sortear && mus.varias.length > 1) return L("Sorteio: ", "Shuffle: ") + mus.varias.length + L(" músicas", " songs"); const id = mus.sortear && mus.varias.length ? mus.varias[0] : mus.uma, m = todasMusicas().find(x => x.id === id); return m ? m.nome : "?"; };
+    function caixaMarcar(pai, n, s, x, y, w, acao) {
+        const cx = vazio(pai, n, x, y, -4, 5); ligar(cx, false); sprite(trans(cx), "Caixa", "menu_squad_square", 14 - w / 2, 0, 0, 26, 26, 5, [0.25, 0.25, 0.25, 0.25]);
+        const marca = sprite(trans(cx), "Marca", "menu_button_green", 14 - w / 2, 0, -1, 20, 20, 5, [0.2, 0.2, 0.2, 0.2]); texto(trans(cx), "Texto", s, 16, 0, -1, w - 36, 24, 16, 5, { alinha: 513, min: 9 }); area(cx, w, 32, acao); ligar(cx, true); return marca;
+    }
+    function menuMusica(ctrl) {   // em Configuracoes > Jogo
         const m = ctrl.field("gameSettingsMenu").value; if (!T.vivo(m)) return; let g = null; for (const f of filhos(trans(goDe(m)))) if (nome(f) === "MoreSettingsObjectGroup") g = f; if (!g) return;
         const de = {}; for (const f of filhos(g)) de[nome(f)] = goDe(f); if (de.TT2_Musica) { pintarMusica(); return; } if (!de.ChangeLanguageLeft || !de.Backing) return;
         escala(de.Backing, 1); trans(de.Backing).method("set_localScale").invoke(v3(1, 1.46, 1)); lugar(de.Backing, 0, -60, 0); lugar(de.ResetDataBtn, 0, -195, 0);
         const p = vazio(g, "TT2_Musica", 0, 0, 0, 5), t = trans(p);
-        texto(t, "Rotulo", L("Música da arena radical", "Radical arena music"), 0, -42, -5, 260, 18, 15, 5);
-        for (const [n, x] of [["ChangeLanguageLeft", -100], ["ChangeLanguageRight", 100], ["CurrentLanguage", 0]]) {
-            const c = copiar(de[n]); c.method("set_name").invoke(S("TT2_M" + n)); trans(c).method("SetParent", 2).invoke(t, false); lugar(c, x, -80, 0);
-            const it = pega(c, tipoItem()); if (it) { const k = "TT2_C" + (++nClique); cliques.set(k, () => { prefMus("MUSICA_PT", !prefMus("MUSICA_PT")); if (prefMus("MUSICA_PT")) baixarMusica(); som("clique"); pintarMusica(); }); it.field("sendMessageTarget").value = c; it.field("SendMessageOnClickMethodName").value = S(k); }
-            for (const x of todos(trans(c), 4)) { const l = pega(goDe(x), C("LocalizedText").type.object); if (l) l.field("ignoreKey").value = true; } if (n === "CurrentLanguage") menuMus.txt = acharTexto(trans(c));
-        }
-        const cx = vazio(t, "TT2_Todas", 0, -128, -3, 5); ligar(cx, false); sprite(trans(cx), "Caixa", "menu_squad_square", -104, 0, 0, 26, 26, 5, [0.25, 0.25, 0.25, 0.25]);
-        menuMus.marca = sprite(trans(cx), "Marca", "menu_button_green", -104, 0, -1, 20, 20, 5, [0.2, 0.2, 0.2, 0.2]); texto(trans(cx), "Texto", L("Tocar em todos os cenários", "Play in every arena"), 18, 0, -1, 208, 22, 16, 5, { alinha: 513 });
-        area(cx, 260, 34, () => { prefMus("MUSICA_TODAS", !prefMus("MUSICA_TODAS")); temaEmTodas(); som("clique"); pintarMusica(); }); ligar(cx, true); pintarMusica();
+        texto(t, "Rotulo", L("Música de batalha", "Battle music"), 0, -42, -5, 260, 18, 15, 5);
+        menuMus.txt = botaoUI(t, "Escolher", "roxo", " ", 0, -80, -4, 250, 38, abrirMusicas, { tam: 17, min: 8 }).texto;
+        menuMus.marca = caixaMarcar(t, "TT2_Todas", L("Tocar em todos os cenários", "Play in every arena"), 0, -128, 250, () => { prefMus("MUSICA_TODAS", !prefMus("MUSICA_TODAS")); temaEmTodas(); som("clique"); pintarMusica(); }); pintarMusica();
     }
     const menuMus = {};
-    function pintarMusica() { mudar(menuMus.txt, prefMus("MUSICA_PT") ? L("PORTUGUÊS", "PORTUGUESE") : L("INGLÊS", "ENGLISH")); ligar(menuMus.marca, prefMus("MUSICA_TODAS")); }
+    function pintarMusica() { mudar(menuMus.txt, nomeMusica()); ligar(menuMus.marca, prefMus("MUSICA_TODAS")); }
+    // ---- a janela de musicas ----
+    let tm = null; const MUL = 6, MUALT = 46;
+    const usada = id => mus.sortear ? mus.varias.includes(id) : mus.uma === id;
+    function mudouMusica() { gravarMusicas(); pintarMusicas(); pintarMusica(); prepararMusica(); }
+    function abrirMusicas() {
+        if (tm || janelas.length) return; mus = null; lerMusicas();
+        const j = janela("TT2_Musicas", 356, 500, L("Música de batalha", "Battle music"), -210, () => { tm = null; animacoes.delete("musicas"); }); tm = { j, topo: 0, linhas: null };
+        botaoUI(j.c, "Fechar", "vermelho", null, 153, 229, -6, 34, 32, () => j.fechar(), { icone: "menu_button_cancel", is: 0.45 });
+        tm.dica = texto(j.c, "Dica", " ", 0, 196, -4, 320, 22, 14, 5, { cor: AMARELO, min: 9 });
+        tm.sorteio = caixaMarcar(j.c, "Sortear", L("Sortear uma música a cada batalha", "Play a random song each battle"), 0, -128, 310, () => {
+            if (tm.arrastando) return; mus.sortear = !mus.sortear; if (mus.sortear && !mus.varias.length) mus.varias = [mus.uma]; som("clique"); mudouMusica(); });
+        botaoUI(j.c, "Adicionar", "verde", L("Adicionar músicas", "Add songs"), 0, -176, -6, 230, 42, () => adicionarMusicas(), { tam: 19 });
+        texto(j.c, "Tipos", L("Do seu celular: MP3, OGG ou WAV, até 16 MB cada.", "From your phone: MP3, OGG or WAV, up to 16 MB each."), 0, -212, -4, 320, 18, 12, 5, { min: 8, cor: [0.85, 0.88, 1] });
+        tm.onde = texto(j.c, "Onde", " ", 0, -230, -4, 320, 18, 12, 5, { min: 8, cor: [0.85, 0.88, 1] }); pintarMusicas(); animar("musicas", rolarMusicas);
+    }
+    function pintarMusicas() {
+        if (!tm) return; if (T.vivo(tm.linhas)) { ligar(tm.linhas, false); destruir(tm.linhas); }
+        const ms = todasMusicas(), max = Math.max(0, ms.length - MUL); tm.topo = Math.max(0, Math.min(max, tm.topo)); const g = tm.linhas = vazio(tm.j.c, "Linhas", 0, 0, -2, 5), t = trans(g);
+        mudar(tm.dica, mus.sortear ? L("Marque as que entram no sorteio (", "Check the songs to shuffle (") + mus.varias.length + ")" : L("Toque na música que você quer ouvir", "Tap the song you want to hear")); ligar(tm.sorteio, mus.sortear);
+        mudar(tm.onde, prefMus("MUSICA_TODAS") ? L("Toca em todos os cenários.", "Plays in every arena.") : L("Toca só na arena radical. Mude em Configurações.", "Plays only in the radical arena. Change it in Settings."));
+        ms.slice(tm.topo, tm.topo + MUL).forEach((m, i) => {
+            const y = 160 - i * MUALT, on = usada(m.id), l = vazio(t, "Musica", -4, y, 0, 5), lt = trans(l); ligar(l, false);
+            sprite(lt, "Fundo", on ? "menu_squad_tab_base" : "menu_squad_square", 0, 0, 0, 324, MUALT - 4, 5, [0.2, 0.2, 0.2, 0.2], on ? null : [0.75, 0.75, 0.85]);
+            sprite(lt, "Caixa", "menu_squad_square", -142, 0, -1, 24, 24, 5, [0.25, 0.25, 0.25, 0.25]); if (on) sprite(lt, "Marca", "menu_button_green", -142, 0, -2, 18, 18, 5, [0.2, 0.2, 0.2, 0.2]);
+            texto(lt, "Nome", m.nome, m.fixa ? 14 : -6, 0, -2, m.fixa ? 280 : 236, 30, 17, 5, { alinha: 513, min: 9 }); area(l, 324, MUALT - 4, () => { if (tm && !tm.arrastando) marcarMusica(m.id); }); ligar(l, true);
+            if (!m.fixa) botaoUI(t, "Excluir", "vermelho", null, 134, y, -6, 30, 28, () => { if (tm && !tm.arrastando) excluirMusica(m); }, { icone: "menu_button_cancel", is: 0.38 });
+        });
+        if (max) { const alt = MUL * MUALT - 6, tam = Math.max(30, alt * MUL / ms.length), y0 = 160 + MUALT / 2 - 3; sprite(t, "Trilho", "color_white", 167, y0 - alt / 2, 0, 4, alt, 5, [0.2, 0.2, 0.2, 0.2], [0, 0, 0, 0.45]); sprite(t, "Barra", "color_white", 167, y0 - tam / 2 - (alt - tam) * tm.topo / max, -1, 4, tam, 5, [0.2, 0.2, 0.2, 0.2], AMARELO); }
+    }
+    function marcarMusica(id) {
+        if (mus.sortear) { if (mus.varias.includes(id)) { if (mus.varias.length < 2) return som("erro"); mus.varias = mus.varias.filter(i => i !== id); } else mus.varias.push(id); } else mus.uma = id;
+        som("clique"); mudouMusica();
+    }
+    function excluirMusica(m) {
+        perguntar(L("Excluir música?", "Delete song?"), m.nome + L("\n\nEla sai só do jogo. O arquivo do seu celular continua.", "\n\nIt is only removed from the game. The file on your phone stays."), L("Excluir", "Delete"), L("Cancelar", "Cancel"), () => {
+            mus.minhas = mus.minhas.filter(x => x.id !== m.id); mus.varias = mus.varias.filter(i => i !== m.id); if (mus.uma === m.id) mus.uma = "en"; if (!mus.varias.length) mus.sortear = false; arq.apagar(`${base}/musicas/${m.id}`); mudouMusica();
+        }, { corSim: "vermelho", tam: 18 });
+    }
+    function adicionarMusicas() {
+        pedirAndroid("tt2arq://importar", r => {
+            if (r === "cancelado") return; const n = parseInt((/^ok (\d+)$/.exec(r) || [])[1], 10); if (!(n > 0)) return aviso(L("Ops!", "Oops!"), L("O celular não conseguiu abrir o arquivo.", "The phone couldn't open the file."));
+            lerMusicas(); const novas = []; let ruins = 0;
+            for (let i = 0; i < n; i++) {
+                const p = `${base}/entrada/${i}.sav`, tipo = tipoMusica(arq.ler(p)), id = novoId();
+                if (tipo && _rename(utf(p), utf(`${base}/musicas/${id}`)) === 0) {
+                    const nm = limpo((arq.lerTexto(`${base}/entrada/${i}.txt`) || "").replace(/\.[a-z0-9]{2,4}$/i, "").replace(/_/g, " ")) || L("Música", "Song"); let nn = nm; for (let k = 1; mus.minhas.some(x => x.nome === nn); k++) nn = `${nm} (${k})`;
+                    mus.minhas.push({ id, nome: nn, tipo }); novas.push(id);
+                } else { ruins++; arq.apagar(p); } arq.apagar(`${base}/entrada/${i}.txt`);
+            }
+            if (novas.length) { if (mus.sortear) mus.varias.push(...novas); else mus.uma = novas[0]; if (tm) tm.topo = 1e6; mudouMusica(); } log("musicas novas:", novas.length, "recusadas:", ruins);
+            if (ruins) aviso(L("Atenção", "Heads up"), L(`${ruins} arquivo(s) não entraram. Use MP3, OGG ou WAV de até 16 MB. Áudio do WhatsApp e M4A não funcionam.`, `${ruins} file(s) were not added. Use MP3, OGG or WAV up to 16 MB. WhatsApp audio and M4A don't work.`));
+        });
+    }
+    function rolarMusicas() {   // arrastar a lista com o dedo, uma linha por vez
+        if (!tm) return false; if (janelas[janelas.length - 1] !== tm.j) { tm.dedo = null; return true; } const I = C("UnityEngine.Input");
+        if (!I.method("GetMouseButton", 1).invoke(0)) { if (tm.dedo) { tm.dedo = null; const eu = tm; setTimeout(() => { eu.arrastando = false; }, 120); } return true; }
+        const y = I.method("get_mousePosition", 0).invoke().field("y").value * porPixel() / tm.j.cabe; if (!tm.dedo) { tm.dedo = { y, topo: tm.topo }; return true; }
+        const d = y - tm.dedo.y; if (Math.abs(d) > 12) tm.arrastando = true; if (tm.arrastando) { const v = Math.max(0, Math.min(Math.max(0, todasMusicas().length - MUL), tm.dedo.topo + Math.round(d / (MUALT * 0.8)))); if (v !== tm.topo) { tm.topo = v; pintarMusicas(); } } return true;
+    }
     T.gancho("TitleScreenController", "ShowGameSettingsMenu", 0, { entra(a) { this.c = a[0]; }, sai() { const p = this.c; T.principal(() => { const c = Obj(p); if (T.vivo(c)) menuMusica(c); }); } });
 
     // =====================================================================================================
@@ -1228,17 +1316,49 @@
         if (painel && T.vivo(painel.servidor)) mudar(painel.servidor, rotuloServidor());
     }
     const rotuloServidor = () => L("Servidor de amigos: ", "Friends server: ") + doIdioma(SERVIDORES[servidor()].nome);
+    // servidores que a pessoa adiciona (so no apk do dono do mod, por enquanto): nome + App ID do Photon Chat, guardados em servidores.json
+    const podeServidor = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto", APP_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, MAX_SERV = 3;
+    function lerServidores() {
+        SERVIDORES.length = 2; if (!podeServidor()) return; abrirPasta(); let l = []; try { l = JSON.parse(arq.lerTexto(base + "/servidores.json")); } catch (e) { }
+        for (const s of (Array.isArray(l) ? l : []).slice(0, MAX_SERV)) if (s && s.nome && APP_ID.test(s.app)) SERVIDORES.push({ nome: [s.nome, s.nome], titulo: [s.nome, s.nome], sobre: ["Servidor que você adicionou. Seu amigo precisa usar o mesmo.", "Server you added. Your friend must use the same one."], app: s.app, meu: true });
+    }
+    const gravarServidores = l => { abrirPasta(); arq.gravar(base + "/servidores.json", JSON.stringify(l)); lerServidores(); };
+    const meusServidores = () => SERVIDORES.filter(s => s.meu).map(s => ({ nome: s.nome[0], app: s.app }));
+    function digitar(ini, dica, fim) {
+        if (T.memoria.teclado) return; const k = T.memoria.teclado = C("UnityEngine.TouchScreenKeyboard").method("Open", 8).invoke(S(ini), 0, false, false, false, false, S(dica), 40); let ref = null; try { ref = k.ref(false); } catch (e) { }
+        animar("digitar", () => { const n = inteiro(k.method("get_status").invoke()); if (n === 0) return true; T.memoria.teclado = null; if (n !== 2) fim(k.method("get_text").invoke().content.trim()); if (ref) try { ref.free(); } catch (e) { } return false; });
+    }
+    function novoServidor() {
+        const j = janela("TT2_NovoServidor", 340, 330, L("Adicionar servidor", "Add server"), -330, null), d = { nome: "", app: "" }; j.voltar = () => { j.fechar(); escolherServidor(); };
+        botaoUI(j.c, "Fechar", "vermelho", null, 145, 144, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
+        texto(j.c, "R1", L("Nome", "Name"), 0, 104, -4, 300, 20, 15, 5, { cor: AMARELO }); const t1 = botaoUI(j.c, "Nome", "azul", L("Toque para escrever", "Tap to type"), 0, 76, -4, 300, 34, () => digitar(d.nome, L("Nome do servidor", "Server name"), s => { d.nome = limpo(s).slice(0, 20); if (T.vivo(t1)) mudar(t1, d.nome || L("Toque para escrever", "Tap to type")); }), { tam: 17, min: 8 }).texto;
+        texto(j.c, "R2", "App ID", 0, 42, -4, 300, 20, 15, 5, { cor: AMARELO }); const t2 = botaoUI(j.c, "App", "azul", L("Toque para colar", "Tap to paste"), 0, 14, -4, 300, 34, () => digitar(d.app, "App ID", s => { d.app = s.toLowerCase().replace(/[^0-9a-f-]/g, ""); if (T.vivo(t2)) mudar(t2, d.app || L("Toque para colar", "Tap to paste")); }), { tam: 15, min: 7 }).texto;
+        texto(j.c, "Dica", L("Crie um app do tipo Photon Chat em dashboard.photonengine.com e copie o App ID dele. Seus amigos precisam adicionar o mesmo.", "Create a Photon Chat app at dashboard.photonengine.com and copy its App ID. Your friends must add the same one."), 0, -42, -4, 304, 54, 13, 5, { quebra: true, min: 8 });
+        const erro = texto(j.c, "Erro", " ", 0, -84, -4, 304, 20, 13, 5, { cor: [1, 0.5, 0.45], min: 8 });
+        botaoUI(j.c, "Salvar", "verde", L("Adicionar", "Add"), 0, -122, -4, 180, 40, () => {
+            const m = !d.nome ? L("Escreva um nome.", "Type a name.") : !APP_ID.test(d.app) ? L("App ID incompleto ou errado. Copie ele inteiro.", "App ID is incomplete or wrong. Copy all of it.") : SERVIDORES.some(s => s.app === d.app) ? L("Esse servidor já está na lista.", "That server is already on the list.") : null;
+            if (m) { som("erro"); return mudar(erro, m); } gravarServidores([...meusServidores(), { nome: d.nome, app: d.app }]); log("servidor adicionado:", d.nome); j.voltar(); }, { tam: 19 });
+    }
+    function excluirServidor(i) {
+        const s = SERVIDORES[i]; perguntar(L("Excluir servidor?", "Delete server?"), s.nome[0], L("Excluir", "Delete"), L("Cancelar", "Cancel"), () => {
+            const uso = servidor(), l = meusServidores(); if (uso === i) trocarServidor(0); l.splice(i - 2, 1); gravarServidores(l); if (uso > i) { PP.method("SetInt", 2).invoke(S("TT2MOD_SERVIDOR"), uso - 1); PP.method("Save", 0).invoke(); } escolherServidor();
+        }, { corSim: "vermelho", aoNegar: escolherServidor });
+    }
     function escolherServidor() {
-        if (janelas.length) return; const j = janela("TT2_Servidores", 340, 290, L("Servidor de amigos", "Friends server"), -330, null);
-        botaoUI(j.c, "Fechar", "vermelho", null, 145, 124, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
+        if (janelas.length) return; const ns = SERVIDORES.length, pode = podeServidor() && ns < 2 + MAX_SERV, h = 290 + 88 * (ns - 2) + (pode ? 46 : 0), alto = h / 2;
+        const j = janela("TT2_Servidores", 340, h, L("Servidor de amigos", "Friends server"), -330, null);
+        botaoUI(j.c, "Fechar", "vermelho", null, 145, alto - 21, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
         SERVIDORES.forEach((v, i) => {
-            const y = 66 - 88 * i, uso = i === servidor();
+            const y = alto - 79 - 88 * i, uso = i === servidor();
             sprite(j.c, "Linha", "menu_squad_square", 0, y, -2, 304, 80, 5, [0.2, 0.2, 0.2, 0.2]);
             texto(j.c, "Nome", doIdioma(v.titulo), -48, y + 20, -4, 190, 24, 19, 5, { alinha: 513, cor: AMARELO }); texto(j.c, "Sobre", doIdioma(v.sobre), -48, y - 12, -4, 190, 36, 13, 5, { alinha: 513, quebra: true });
-            if (uso) texto(j.c, "EmUso", L("Em uso", "In use"), 99, y, -4, 84, 24, 17, 5, { cor: VERDE }); else botaoUI(j.c, "Usar", "verde", L("Usar", "Use"), 99, y, -4, 84, 34, () => { j.fechar(); trocarServidor(i); }, { tam: 18 });
+            const yb = v.meu ? y + 17 : y; if (uso) texto(j.c, "EmUso", L("Em uso", "In use"), 99, yb, -4, 84, 24, 17, 5, { cor: VERDE }); else botaoUI(j.c, "Usar", "verde", L("Usar", "Use"), 99, yb, -4, 84, v.meu ? 30 : 34, () => { j.fechar(); trocarServidor(i); }, { tam: 18 });
+            if (v.meu) botaoUI(j.c, "Excluir", "vermelho", L("Excluir", "Delete"), 99, y - 18, -4, 84, 28, () => { j.fechar(); excluirServidor(i); }, { tam: 15 });
         });
-        texto(j.c, "Dica", L("Use o mesmo do seu amigo para receber os convites.\nNas batalhas não muda nada.", "Use the same one as your friend to get invites.\nBattles are not affected."), 0, -83, -4, 304, 34, 13, 5, { quebra: true });
+        if (pode) botaoUI(j.c, "Adicionar", "roxo", L("Adicionar servidor", "Add server"), 0, -alto + 82, -4, 220, 36, () => { j.fechar(); novoServidor(); }, { tam: 17 });
+        texto(j.c, "Dica", L("Use o mesmo do seu amigo para receber os convites.\nNas batalhas não muda nada.", "Use the same one as your friend to get invites.\nBattles are not affected."), 0, -alto + 40, -4, 304, 34, 13, 5, { quebra: true });
     }
+    try { lerServidores(); } catch (e) { log("servidores", e); }
     function conectar(chat) {
         try { usarServidor(); } catch (e) { log("servidor", e); }
         const id = meuCodigo(); if (!id) return; rede.pedido = false;
@@ -1410,7 +1530,7 @@
     for (const c of achar("CharacterSelect")) try { barraEscolha(c); } catch (e) { log("colecao", e); }
     for (const c of achar("CharacterView")) try { botaoRedistribuir(c); } catch (e) { log("pontos", e); }
     try { usarServidor(); } catch (e) { log("servidor", e); }
-    try { temaEmTodas(); if (prefMus("MUSICA_PT")) baixarMusica(); for (const c of achar("TitleScreenController")) menuMusica(c); } catch (e) { log("musica", e); }
+    try { temaEmTodas(); prepararMusica(); for (const c of achar("TitleScreenController")) menuMusica(c); } catch (e) { log("musica", e); }
     // =====================================================================================================
     //  BATALHA COM AMIGO: normal, aleatoria (roleta) ou com um modificador escolhido
     //  A parte de rede fica em online.js
@@ -1920,13 +2040,15 @@
     //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e por as novidades dela em NOVIDADES.
     //  Cada versao aparece uma vez so; quem pulou varias ve uma janela para cada, da mais antiga para a mais nova.
     // =====================================================================================================
-    const VERSAO_MOD = 10, NOVIDADES = {
+    const VERSAO_MOD = 11, NOVIDADES = {
         9: [["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
             ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
             ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]],
         10: [["Na tela inicial, a atualização agora entra na hora, sem fechar o jogo.", "On the title screen, updates now apply right away, without closing the game."],
             ["Em qualquer outro lugar, um aviso pede para fechar e abrir o jogo.", "Anywhere else, a notice asks you to close and reopen the game."],
-            ["Quem pulou alguma versão vê as novidades de todas.", "If you skipped versions, you see what changed in each one."]]
+            ["Quem pulou alguma versão vê as novidades de todas.", "If you skipped versions, you see what changed in each one."]],
+        11: [["Música de batalha: agora dá para adicionar as suas músicas, em Configurações.", "Battle music: you can now add your own songs, in Settings."],
+            ["Escolha uma só ou ligue o sorteio e marque as que podem tocar.", "Pick just one, or turn on shuffle and check the ones you want."]]
     };
     let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
     const semCarregar = () => { try { return !achar("LoadingScreenCover").length && !C("GUICamera").method("get_instance").invoke().isNull(); } catch (e) { return false; } };
