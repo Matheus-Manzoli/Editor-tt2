@@ -1,4 +1,4 @@
-//TT2MOD v=7 sha=6dd4bdaea87d974ae7967221e58ce0326d502e4df421514efcde6f5eef171e0e
+//TT2MOD v=8 sha=ba3f1aa593c31b2b48e9d8fc4d19fbce94c8d8ed6ab41fea93134142a01feae9
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -1447,7 +1447,7 @@
     const descModo = e => e.modo === "normal" ? L("Sem nenhum modificador.", "No modifiers.") : e.modo === "roleta" ? L("A roleta decide quando os dois entrarem.", "The roulette decides once both players join.") : e.m.desc;
     // 1) quem convida escolhe
     function escolherModo(amigo, aoEscolher) {
-        const j = janela("TT2_Modo", 340, 300, L("Tipo de batalha", "Battle type"), -330, null);
+        const j = janela("TT2_Modo", 340, 300, L("Tipo de batalha", "Battle type"), -330, null); j.escolha = true;
         botaoUI(j.c, "Fechar", "vermelho", null, 145, 129, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
         texto(j.c, "Contra", L("Contra ", "Against ") + amigo, 0, 88, -3, 300, 24, 18, 5);
         const op = (y, est, tit, sub, f) => { botaoUI(j.c, "Opcao", est, tit, 0, y, -4, 290, 36, f, { tam: 19 }); texto(j.c, "Sub", sub, 0, y - 26, -4, 300, 16, 11, 5, { cor: [0.85, 0.88, 1] }); };
@@ -1456,7 +1456,7 @@
         op(-62, "amarelo", L("Escolher modificador", "Choose a modifier"), L("Você decide a regra da batalha", "You decide the battle rule"), () => { j.fechar(); escolherModificador(amigo, aoEscolher); });
     }
     function escolherModificador(amigo, aoEscolher) {
-        const j = janela("TT2_Modificador", 356, 360, L("Modificadores", "Modifiers"), -330, null); j.voltar = () => { j.fechar(); escolherModo(amigo, aoEscolher); };
+        const j = janela("TT2_Modificador", 356, 360, L("Modificadores", "Modifiers"), -330, null); j.escolha = true; j.voltar = () => { j.fechar(); escolherModo(amigo, aoEscolher); };
         botaoUI(j.c, "Fechar", "vermelho", null, 152, 159, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
         let sel = null; const nomeT = texto(j.c, "Nome", " ", 0, -34, -4, 320, 28, 21, 5, { cor: AMARELO, min: 10 }), descT = texto(j.c, "Desc", L("Toque em um para ver o que ele faz", "Tap one to see what it does"), 0, -64, -4, 310, 34, 14, 5, { quebra: true, min: 8 });
         const pronto = m => m.pronto, bot = botaoUI(j.c, "Escolher", "verde", L("Escolher", "Choose"), 0, -108, -4, 170, 38, () => { if (!sel || !pronto(sel)) return som("erro"); j.fechar(); aoEscolher({ modo: "fixo", m: sel }); }, { tam: 20 }); ligar(bot.go, false);
@@ -1720,21 +1720,28 @@
         passarConvite = true; try { menu.method("HandleFriendBattleBtnClicked", 1).invoke(f); } finally { passarConvite = false; }
     }
     function convidarAmigo(menu, id, nomeAmigo) {
-        const escolher = () => escolherModo(nomeAmigo, e => {
-            const br = conviteDe(id), dele = br && regraDoConvite(br);   // chegou convite dele enquanto escolhia
-            if (!dele || mesmaRegra(dele, e)) return mandarConvite(menu, id, e);   // sem convite: manda; mesmo tipo: o jogo aceita o dele
-            jaConvidou(nomeAmigo, id, dele, () => mandarConvite(menu, id, null), () => { recusarConvite(id); mandarConvite(menu, id, e); });
-        });
-        const br = conviteDe(id); if (!br) return escolher();
-        jaConvidou(nomeAmigo, id, regraDoConvite(br), () => mandarConvite(menu, id, null), () => { recusarConvite(id); escolher(); });
+        const perguntarPrimeiro = () => { const br = conviteDe(id); if (!br) return false; jaConvidou(nomeAmigo, id, regraDoConvite(br), () => mandarConvite(menu, id, null), () => { recusarConvite(id); escolher(); }); return true; };
+        const escolher = () => {
+            let fim = false; escolherModo(nomeAmigo, e => {
+                fim = true; const br = conviteDe(id), dele = br && regraDoConvite(br);
+                if (!dele || mesmaRegra(dele, e)) return mandarConvite(menu, id, e);   // sem convite: manda; mesmo tipo: o jogo aceita o dele
+                jaConvidou(nomeAmigo, id, dele, () => mandarConvite(menu, id, null), () => { recusarConvite(id); mandarConvite(menu, id, e); });
+            });
+            // o convite dele chegou com o menu aberto: troca o menu pela pergunta na hora
+            const olhar = () => setTimeout(() => nativo(() => { try {
+                const ab = janelas.filter(x => x.escolha); if (fim || !ab.length) return; if (!conviteDe(id)) return olhar();
+                fim = true; for (const x of ab) x.fechar(); som("clique"); perguntarPrimeiro(); } catch (x) { log("escolhendo", x); } }), 300); olhar();
+        };
+        if (!perguntarPrimeiro()) escolher();
     }
     // os dois mandaram quase juntos: o jogo largava o meu e aceitava o do outro sozinho. Com tipos diferentes, agora pergunta (so em um dos celulares, o mesmo que o jogo escolheria)
     { const m = C("MatchmakingScreen").method("PvpData_BattleRequestAdded", 1), cb = new NativeCallback((eu, br, mi) => { try {
           const o = Obj(eu), b = Obj(br), minha = T.memoria.minhaSala, am = o.field("friendData").value, id = txt(b.field("playerId").value), dele = regraDoConvite(b);
           if (!minha || Date.now() - minha.t > 600000 || am.isNull() || !id || txt(am.field("playerID").value) !== id || mesmaRegra(dele, minha.e)) { m.invokeRaw(eu, br); return; }
-          const esperando = o.field("waitingForResponse").value; if (esperando && b.field("playerId").value.method("GetHashCode", 0).invoke() >= dadosPvp().field("playerID").value.method("GetHashCode", 0).invoke()) return log("convites cruzados: o outro decide");
-          const tela = breve(o), pedido = breve(b), quem = txt(am.field("name").value) || L("Seu amigo", "Your friend");
-          nativo(() => jaConvidou(quem, id, dele, () => { T.memoria.minhaSala = null; m.invokeRaw(tela.handle, pedido.handle); }, () => { recusarConvite(id); if (!esperando) tela.method("CancelWaiting", 0).invoke(); }, () => T.vivo(tela) && goDe(tela).method("get_activeInHierarchy").invoke() && !tela.field("<didCancel>k__BackingField").value));
+          const esperando = o.field("waitingForResponse").value; const conta = x => x.object.method("GetHashCode", 0).invoke();   // texto do jogo nao tem .method: sem o .object dava erro e o convite era aceito sozinho (versao 7)
+          if (esperando && conta(b.field("playerId").value) >= conta(dadosPvp().field("playerID").value)) { log("convites cruzados: o outro decide"); nativo(() => avisoSala((txt(am.field("name").value) || L("Seu amigo", "Your friend")) + L(" também te convidou: ", " also invited you: ") + nomeModo(dele) + L(". Esperando a resposta.", ". Waiting for the answer."))); return; }
+          const tela = breve(o), pedido = breve(b), cancelou = o.field("<didCancel>k__BackingField").value, quem = txt(am.field("name").value) || L("Seu amigo", "Your friend");
+          nativo(() => jaConvidou(quem, id, dele, () => { T.memoria.minhaSala = null; m.invokeRaw(tela.handle, pedido.handle); }, () => { recusarConvite(id); if (!esperando) { tela.method("CancelWaiting", 0).invoke(); avisoSala(L("Convite recusado. O seu ainda não tinha saído: convide de novo.", "Invite declined. Yours was not sent yet: invite again.")); } }, () => T.vivo(tela) && goDe(tela).method("get_activeInHierarchy").invoke() && tela.field("<didCancel>k__BackingField").value === cancelou));
       } catch (e) { log("convites cruzados", e); m.invokeRaw(eu, br); } }, "void", ["pointer", "pointer", "pointer"]);
       Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
     // chegou na tela antes da batalha com os dois na sala: liga a regra nos dois celulares, ou em nenhum
