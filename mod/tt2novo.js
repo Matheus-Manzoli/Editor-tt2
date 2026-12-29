@@ -1,4 +1,4 @@
-//TT2MOD v=8 sha=ba3f1aa593c31b2b48e9d8fc4d19fbce94c8d8ed6ab41fea93134142a01feae9
+//TT2MOD v=9 sha=8f766854a836a94f71a613107cc3b1b1fda2231b19efd9f5722cb64f5db59eea
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -718,7 +718,7 @@
     const CHAVE_ATUAL = "TT2MOD_SAVE_ATUAL";
     function marcarAtual(s) { PP.method("SetString", 2).invoke(S(CHAVE_ATUAL), S(s ? JSON.stringify(s.auto ? { nome: s.de || "" } : { id: s.id, nome: s.nome }) : "")); PP.method("Save", 0).invoke(); }
     // recomecar o jogo apaga todas as preferencias; as do mod voltam (menos o save em uso)
-    T.gancho("Player", "ResetPlayerData", 0, { entra() { this.p = ["TT2MOD_VETERANO", "TT2MOD_SERVIDOR", "TT2MOD_MUSICA_PT", "TT2MOD_MUSICA_TODAS", "TT2MOD_VEL", "TT2MOD_CORRER", "TT2MOD_DIAS", "TT2MOD_DEITADO", "TT2MOD_ZOOM"].map(k => [k, PP.method("GetInt", 2).invoke(S(k), -1)]).filter(x => x[1] >= 0); }, sai() { for (const [k, v] of this.p || []) PP.method("SetInt", 2).invoke(S(k), v); PP.method("Save", 0).invoke(); } });
+    T.gancho("Player", "ResetPlayerData", 0, { entra() { this.p = ["TT2MOD_VETERANO", "TT2MOD_SERVIDOR", "TT2MOD_MUSICA_PT", "TT2MOD_MUSICA_TODAS", "TT2MOD_VEL", "TT2MOD_CORRER", "TT2MOD_DIAS", "TT2MOD_DEITADO", "TT2MOD_ZOOM", "TT2MOD_NOVIDADE"].map(k => [k, PP.method("GetInt", 2).invoke(S(k), -1)]).filter(x => x[1] >= 0); }, sai() { for (const [k, v] of this.p || []) PP.method("SetInt", 2).invoke(S(k), v); PP.method("Save", 0).invoke(); } });
     function nomeAtual() { try { const o = JSON.parse(PP.method("GetString", 2).invoke(S(CHAVE_ATUAL), S("")).content), s = o.id && saves.find(x => x.id === o.id && !x.vazio); return (s ? s.nome : o.nome) || ""; } catch (e) { return ""; } }
     const gravarIndice = () => { completar(); arq.gravar(base + "/slots.json", JSON.stringify(saves)); };
     const dd = n => String(n).padStart(2, "0");
@@ -1916,7 +1916,38 @@
         salvarSemChip(); SU().method("Save", 0).invoke(); som("clique"); pintarChips(); mudar(ci.tSalvar, L("Salvo!", "Saved!"));
     }
 
-    T.memoria.t = { abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
+    // =====================================================================================================
+    //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e NOVIDADES (aparece uma vez so, na cidade)
+    // =====================================================================================================
+    const VERSAO_MOD = 9, NOVIDADES = [
+        ["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
+        ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
+        ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]
+    ];
+    let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
+    const telaLivre = () => { try { return !janelas.length && !emBatalha && /City/i.test(cena()) && !achar("LoadingScreenCover").length && !C("GUICamera").method("get_instance").invoke().isNull(); } catch (e) { return false; } };
+    function esperarNovidades() { setTimeout(() => nativo(() => { try {
+        if (!avisosLigados || PP.method("GetInt", 2).invoke(S("TT2MOD_NOVIDADE"), 0) >= VERSAO_MOD) return; if (!telaLivre()) return esperarNovidades();
+        PP.method("SetInt", 2).invoke(S("TT2MOD_NOVIDADE"), VERSAO_MOD); PP.method("Save", 0).invoke();
+        perguntar(L("Mod atualizado!", "Mod updated!"), L("Versão ", "Version ") + VERSAO_MOD + "\n\n" + NOVIDADES.map(n => "- " + L(n[0], n[1])).join("\n\n"), L("Entendi", "Got it"), null, null, { h: 340, tam: 17 }); log("novidades da versao", VERSAO_MOD);
+    } catch (e) { log("novidades", e); } }), 1500); }
+    esperarNovidades();
+    // caixinha no canto, some sozinha. O apk (do AO VIVO 11 em diante) conta em T.memoria.atualizacao em que ponto esta
+    function caixinha(s, ms) {
+        const g = vazio(C("GUICamera").method("get_instance").invoke().method("get_anchorLowerRight").invoke(), "TT2_Atualizacao", -104, 92, -480, 5), fim = Date.now() + ms;
+        try { sprite(trans(g), "Fundo", "color_white", 0, 0, 0, 196, 40, 5, [0.2, 0.2, 0.2, 0.2], [0, 0, 0, 0.7]); } catch (e) { }   // fora da cidade a imagem nao existe: fica so o texto
+        texto(trans(g), "Texto", s, 0, 0, -2, 184, 36, 15, 5, { quebra: true, min: 8 });
+        animar("caixinha", () => { if (!T.vivo(g)) return false; if (avisosLigados && Date.now() < fim) return true; destruir(g); return false; }); paradas.push(() => destruir(g));
+    }
+    { const ini = Date.now(); let disse = ""; const olhar = () => setTimeout(() => nativo(() => { try {
+        const a = T.memoria.atualizacao; if (!avisosLigados || !T.memoria.apk || Date.now() - ini > 600000) return;
+        if (a && a.v > VERSAO_MOD && a.fase !== disse) {
+            if (a.fase === "baixada") { disse = a.fase; caixinha(L("Atualizando o mod...", "Updating the mod..."), 4000); }
+            else if (a.fase === "proxima" && telaLivre()) { disse = a.fase; caixinha(L("Atualização pronta! Entra na próxima vez que abrir o jogo.", "Update ready! It starts next time you open the game."), 7000); return; }
+        }
+        olhar(); } catch (e) { log("aviso de atualizacao", e); } }), 400); olhar(); }
+
+    T.memoria.t = { caixinha, abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
     if (achar("BattleController").length) { emBatalha = true; ajustarFator(); }
     for (const o of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("DebugEditorOnly").type.object)) { const g = goDe(o); if (nome(g) !== "Debug") tratar(g); }
     for (const p of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("PauseScreen").type.object)) arrumarPausa(p);
