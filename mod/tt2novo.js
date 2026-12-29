@@ -1,4 +1,4 @@
-//TT2MOD v=11 sha=28a3e6e3b1e1eac5457acf639ca8d8f54ebdefcf6244850b2d43317d6890a5cd
+//TT2MOD v=12 sha=eaeb65ae7d72746acb3aa1b02b5796c78586803d4c125f85bc9b75da4419011b
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     const T = globalThis.TT2, log = T.log, C = T.classe;
@@ -1076,19 +1076,26 @@
     const menuMus = {};
     function pintarMusica() { mudar(menuMus.txt, nomeMusica()); ligar(menuMus.marca, prefMus("MUSICA_TODAS")); }
     // ---- a janela de musicas ----
-    let tm = null; const MUL = 6, MUALT = 46;
+    let tm = null; const MUL = 5, MUALT = 46;
+    // os botoes da tela de configuracoes ficam na frente das janelas: saem para o lado enquanto a janela esta aberta e voltam ao fechar
+    function afastarConfiguracoes() {
+        const saiu = []; for (const c of achar("TitleScreenController")) for (const k of ["gameSettingsMenu", "settingsMenu"]) try {
+            const m = c.field(k).value; if (T.vivo(m)) for (const f of filhos(trans(goDe(m)))) { if (nome(f).startsWith("TT2_")) continue; const p = f.method("get_localPosition").invoke(), v = ["x", "y", "z"].map(e => p.field(e).value), go = goDe(f); if (saiu.some(x => x[0].handle.equals(go.handle))) continue; saiu.push([go, v]); lugar(go, v[0] + 5000, v[1], v[2]); }
+        } catch (e) { log("configuracoes", k, e); }
+        return () => { for (const [go, v] of saiu) if (T.vivo(go)) lugar(go, ...v); };
+    }
     const usada = id => mus.sortear ? mus.varias.includes(id) : mus.uma === id;
     function mudouMusica() { gravarMusicas(); pintarMusicas(); pintarMusica(); prepararMusica(); }
     function abrirMusicas() {
         if (tm || janelas.length) return; mus = null; lerMusicas();
-        const j = janela("TT2_Musicas", 356, 500, L("Música de batalha", "Battle music"), -210, () => { tm = null; animacoes.delete("musicas"); }); tm = { j, topo: 0, linhas: null };
+        const j = janela("TT2_Musicas", 356, 500, L("Música de batalha", "Battle music"), -300, () => { tm = null; animacoes.delete("musicas"); voltar(); }), voltar = afastarConfiguracoes(); tm = { j, topo: 0, linhas: null };
         botaoUI(j.c, "Fechar", "vermelho", null, 153, 229, -6, 34, 32, () => j.fechar(), { icone: "menu_button_cancel", is: 0.45 });
         tm.dica = texto(j.c, "Dica", " ", 0, 196, -4, 320, 22, 14, 5, { cor: AMARELO, min: 9 });
-        tm.sorteio = caixaMarcar(j.c, "Sortear", L("Sortear uma música a cada batalha", "Play a random song each battle"), 0, -128, 310, () => {
+        tm.sorteio = caixaMarcar(j.c, "Sortear", L("Sortear uma música a cada batalha", "Play a random song each battle"), 0, -76, 310, () => {
             if (tm.arrastando) return; mus.sortear = !mus.sortear; if (mus.sortear && !mus.varias.length) mus.varias = [mus.uma]; som("clique"); mudouMusica(); });
-        botaoUI(j.c, "Adicionar", "verde", L("Adicionar músicas", "Add songs"), 0, -176, -6, 230, 42, () => adicionarMusicas(), { tam: 19 });
-        texto(j.c, "Tipos", L("Do seu celular: MP3, OGG ou WAV, até 16 MB cada.", "From your phone: MP3, OGG or WAV, up to 16 MB each."), 0, -212, -4, 320, 18, 12, 5, { min: 8, cor: [0.85, 0.88, 1] });
-        tm.onde = texto(j.c, "Onde", " ", 0, -230, -4, 320, 18, 12, 5, { min: 8, cor: [0.85, 0.88, 1] }); pintarMusicas(); animar("musicas", rolarMusicas);
+        botaoUI(j.c, "Adicionar", "verde", L("Adicionar músicas", "Add songs"), 0, -120, -6, 230, 40, () => adicionarMusicas(), { tam: 19 });
+        texto(j.c, "Tipos", L("Do seu celular: MP3, OGG ou WAV, até 16 MB cada.", "From your phone: MP3, OGG or WAV, up to 16 MB each."), 0, -154, -4, 320, 18, 13, 5, { min: 8 });
+        tm.onde = texto(j.c, "Onde", " ", 0, -173, -4, 320, 18, 13, 5, { min: 8, cor: AMARELO }); pintarMusicas(); animar("musicas", rolarMusicas);
     }
     function pintarMusicas() {
         if (!tm) return; if (T.vivo(tm.linhas)) { ligar(tm.linhas, false); destruir(tm.linhas); }
@@ -2040,7 +2047,7 @@
     //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e por as novidades dela em NOVIDADES.
     //  Cada versao aparece uma vez so; quem pulou varias ve uma janela para cada, da mais antiga para a mais nova.
     // =====================================================================================================
-    const VERSAO_MOD = 11, NOVIDADES = {
+    const VERSAO_MOD = 12, NOVIDADES = {
         9: [["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
             ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
             ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]],
@@ -2048,7 +2055,8 @@
             ["Em qualquer outro lugar, um aviso pede para fechar e abrir o jogo.", "Anywhere else, a notice asks you to close and reopen the game."],
             ["Quem pulou alguma versão vê as novidades de todas.", "If you skipped versions, you see what changed in each one."]],
         11: [["Música de batalha: agora dá para adicionar as suas músicas, em Configurações.", "Battle music: you can now add your own songs, in Settings."],
-            ["Escolha uma só ou ligue o sorteio e marque as que podem tocar.", "Pick just one, or turn on shuffle and check the ones you want."]]
+            ["Escolha uma só ou ligue o sorteio e marque as que podem tocar.", "Pick just one, or turn on shuffle and check the ones you want."]],
+        12: [["Corrigido: os botões de Configurações apareciam por cima da janela de música.", "Fixed: Settings buttons were showing on top of the music window."]]
     };
     let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
     const semCarregar = () => { try { return !achar("LoadingScreenCover").length && !C("GUICamera").method("get_instance").invoke().isNull(); } catch (e) { return false; } };
@@ -2057,7 +2065,7 @@
     const faltaVer = () => { const v = vista(); return Object.keys(NOVIDADES).map(Number).filter(n => n > v && n <= VERSAO_MOD).sort((a, b) => a - b).slice(-6); };
     function mostrarNovidade() {
         const f = faltaVer(); if (!f.length) return; const v = f[0], mais = f.length > 1;
-        const j = perguntar(L("Mod atualizado!", "Mod updated!"), L("Versão ", "Version ") + v + "\n\n" + NOVIDADES[v].map(n => "- " + L(n[0], n[1])).join("\n\n"), mais ? L("Próxima", "Next") : L("Entendi", "Got it"), null, mais ? mostrarNovidade : null, { h: 340, tam: 17 });
+        const j = perguntar(L("Mod atualizado!", "Mod updated!"), L("Versão ", "Version ") + v + "\n\n" + NOVIDADES[v].map(n => "- " + L(n[0], n[1])).join("\n\n") + (!mais && dono() && notaAntes ? "\n\n(teste: " + notaAntes.slice(0, 90) + ")" : ""), mais ? L("Próxima", "Next") : L("Entendi", "Got it"), null, mais ? mostrarNovidade : null, { h: 340, tam: 17 });
         if (j) { marcarVista(v); log("novidades da versao", v); }
     }
     function esperarNovidades() { setTimeout(() => nativo(() => { try {
@@ -2076,12 +2084,13 @@
     const cabecalho = () => { let f = null; try { f = new File(ARQ_MOD, "rb"); const u = new Uint8Array(f.readBytes(120)); let s = ""; for (const x of u) { if (x === 10) break; s += String.fromCharCode(x); } const m = /^\/\/TT2MOD v=(\d+) sha=([0-9a-f]{64})$/.exec(s.trim()); return m ? { v: Number(m[1]), sha: m[2] } : null; } catch (e) { return null; } finally { if (f) try { f.close(); } catch (e) { } } };
     const lerMod = () => { const c = cabecalho(), b = c && arq.ler(ARQ_MOD); if (!b) return null; const u = new Uint8Array(b); let i = 0; while (i < 200 && u[i] !== 10) i++; if (Checksum.compute("sha256", b.slice(i + 1)) !== c.sha) return null; const t = arq.lerTexto(ARQ_MOD); return { v: c.v, fonte: t.slice(t.indexOf("\n") + 1) }; };
     const marcaRuim = () => { try { return JSON.parse(arq.lerTexto(ARQ_MARCA)) || {}; } catch (e) { return {}; } };
-    // a tela inicial fica DENTRO da cena da cidade: conta como aberta se algo dela estiver aparecendo (logo, "toque", menu...) e o jogador ainda nao andou
-    let andou = false; T.gancho("CityCharacter", "MoveToTappedPoint", 1, { entra() { andou = true; } }); T.gancho("LoadingScreenCover", "Awake", 0, { entra() { andou = false; } });
-    const aparece = t => { for (const x of todos(t, 8)) { const r = pega(goDe(x), C("UnityEngine.Renderer").type.object); if (r && r.method("get_isVisible").invoke()) return true; } return false; };
-    const naTelaInicial = () => { try { if (andou || emBatalha || !/City/i.test(cena()) || !semCarregar()) return false; for (const c of achar("TitleScreenController")) {
-        if (aparece(trans(goDe(c)))) return true;
-        for (const f of c.class.fields) if (!f.isStatic && /title|logo|tap|touch|start|play|press|menu/i.test(f.name)) try { const v = c.field(f.name).value; if (v instanceof Il2Cpp.Object && T.vivo(v) && aparece(trans(v.class.name === "GameObject" ? v : goDe(v)))) return true; } catch (e) { } } return false; } catch (e) { log("tela inicial", e); return false; } };
+    // a tela inicial fica DENTRO da cena da cidade e nao da para reconhecer pelo nome: troca na hora enquanto o jogador ainda nao andou
+    let andou = false, casa = null; T.gancho("CityCharacter", "MoveToTappedPoint", 1, { entra() { andou = true; } }); T.gancho("LoadingScreenCover", "Awake", 0, { entra() { andou = false; casa = null; } });
+    const ARQ_NOTA = pastaMod + "/tt2_atualiza.txt", dono = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto", notaAntes = (() => { try { return arq.lerTexto(ARQ_NOTA) || ""; } catch (e) { return ""; } })();
+    const anotar = x => { log("atualizacao:", x); try { arq.gravar(ARQ_NOTA, `v${VERSAO_MOD}: ${x}`); } catch (e) { } };   // para saber depois por que nao trocou na hora
+    function olharAndou() { try { if (andou || !/City/i.test(cena()) || !semCarregar()) return; const ps = achar("CityCharacter").map(c => { const p = trans(goDe(c)).method("get_position").invoke(); return [c.handle.toString(), p.field("x").value, p.field("y").value]; });
+        if (!casa) { casa = new Map(ps.map(p => [p[0], p])); return; } for (const p of ps) { const q = casa.get(p[0]); if (q && Math.hypot(p[1] - q[1], p[2] - q[2]) > 20) andou = true; } } catch (e) { log("andou", e); } }
+    const porQueNao = () => { try { return emBatalha ? "em batalha" : !/City/i.test(cena()) ? "tela " + cena() : andou ? "ja andou" : null; } catch (e) { return String(e.message || e); } };   // null = pode trocar
     { const m = cabecalho(); if (m && m.v === VERSAO_MOD) try { const p = lerMod(); if (p) T.memoria.fonteMod = p; } catch (e) { } }   // esta versao, para voltar se a proxima der erro
     function trocarMod(p) {
         try { new Function(p.fonte); } catch (e) { log("versao nova com erro de escrita", e); return false; }
@@ -2094,17 +2103,17 @@
     }
     { const ini = Date.now(); let vez = 0, falhas = 0; const olhar = ms => setTimeout(() => nativo(() => { try {
         if (!avisosLigados || Date.now() - ini > 900000) return; if (!/^(padrao|v\d+)$/.test(T.versao)) return olhar(5000);   // com o PC ligado quem manda e o PC
-        const c = cabecalho(); if (!c || c.v <= VERSAO_MOD || marcaRuim().ruim === c.v) return olhar(2000);
+        if (!andou && Date.now() - ini < 120000) olharAndou(); const c = cabecalho(); if (!c || c.v <= VERSAO_MOD || marcaRuim().ruim === c.v) return olhar(2000);
         if (!semCarregar()) return olhar(500);
-        if (naTelaInicial()) {
+        const nao = porQueNao(); if (!nao) {
             if (janelas.length) { vez = 0; return olhar(700); }   // mexendo nos saves: espera fechar
             if (!vez) { vez = Date.now(); caixinha(L("Atualizando o mod...", "Updating the mod..."), 6000); return olhar(1500); }
-            const p = lerMod(); if (p && p.v === c.v) { trocarMod(p); return; } vez = 0; return ++falhas < 3 ? olhar(10000) : undefined;
+            const p = lerMod(); if (p && p.v === c.v) { anotar("trocou na hora para a " + c.v); trocarMod(p); return; } vez = 0; anotar("arquivo da " + c.v + " incompleto"); return ++falhas < 3 ? olhar(10000) : undefined;
         }
-        caixinha(L("Atualização pronta! Feche e abra o jogo para atualizar.", "Update ready! Close and reopen the game to update."), 8000); log("versao nova esperando o jogo reabrir:", c.v);
-    } catch (e) { log("aviso de atualizacao", e); } }), ms); olhar(3000); }
+        caixinha(L("Atualização pronta! Feche e abra o jogo para atualizar.", "Update ready! Close and reopen the game to update.") + (dono() ? `\n(${nao})` : ""), 8000); anotar(`pediu para reabrir (${nao})`); log("versao nova esperando o jogo reabrir:", c.v);
+    } catch (e) { log("aviso de atualizacao", e); anotar("erro: " + (e.message || e)); } }), ms); olhar(3000); }
 
-    T.memoria.t = { caixinha, naTelaInicial, abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
+    T.memoria.t = { caixinha, porQueNao, abrirMusicas, abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, cliques, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
     if (achar("BattleController").length) { emBatalha = true; ajustarFator(); }
     for (const o of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("DebugEditorOnly").type.object)) { const g = goDe(o); if (nome(g) !== "Debug") tratar(g); }
     for (const p of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("PauseScreen").type.object)) arrumarPausa(p);
