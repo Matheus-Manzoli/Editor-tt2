@@ -1,4 +1,4 @@
-//TT2MOD v=17 sha=ee170f8b1ca51b6048cef974122c0cf3890d2e76cf7eee54d15189b2177a7cef
+//TT2MOD v=18 sha=f2d63ee0eb4684b0572d0525d769f770ecfa048754ecd6bf549818ae43be7343
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     { const T = globalThis.TT2, M = T.memoria; if (M.apk && M.apk.tipo === "junto" && !M.logBase) {   // so no apk do dono: guarda o registro para o relatorio (antes de tudo, senao o "log" abaixo nao passa por aqui)
@@ -1843,14 +1843,14 @@
     //  A parte de rede fica em online.js
     // =====================================================================================================
     const MODIF = [   // tipo do jogo, nome e explicacao curta
-        [4, "Esfriamento do Sr. Frio", "Mr. Freeze's Skill Chill", "Cada habilidade usada fica congelada por um tempo.", "Each ability goes into a cooldown after being used."],
-        [6, "Trocador de Boneco", "Fig Flipper", "Usou uma habilidade, o boneco é trocado.", "Your fig is swapped after every ability."],
-        [9, "Mantenha a Classe", "Keep It Classy", "A vantagem de classe vale muito mais.", "Class advantage matters a lot more."],
-        [2, "Mania de Waffle", "Wafflemania", "Waffles tapam as habilidades.", "Waffles cover the abilities."],
-        [3, "Baile!", "Dance Party!", "Todo mundo dançando!", "Everybody dance!"],
-        [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle."],
-        [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle."],
-        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!"],
+        [4, "Esfriamento do Sr. Frio", "Mr. Freeze's Skill Chill", "Cada habilidade usada fica congelada por um tempo.", "Each ability goes into a cooldown after being used.", true],
+        [6, "Trocador de Boneco", "Fig Flipper", "Usou uma habilidade, o boneco é trocado.", "Your fig is swapped after every ability.", true],
+        [9, "Mantenha a Classe", "Keep It Classy", "A vantagem de classe vale muito mais.", "Class advantage matters a lot more.", true],
+        [2, "Mania de Waffle", "Wafflemania", "Waffles tapam as habilidades.", "Waffles cover the abilities.", true],
+        [3, "Baile!", "Dance Party!", "Todo mundo dançando!", "Everybody dance!", true],
+        [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle.", true],
+        [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle.", true],
+        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!", true],
         [8, "Esquadrão Surpresa", "Surprise Squad", "Os bonecos da batalha são sorteados.", "The figs for this battle are random.", true]
     ].map(m => ({ tipo: m[0], curto: ({ 0: L("CORINGA", "JOKER"), 1: "TOFU", 2: "WAFFLE", 3: L("BAILE", "DANCE"), 4: L("SR. FRIO", "MR. FREEZE"), 5: L("BATATA", "POTATO"), 6: L("TROCADOR", "FLIPPER"), 8: L("SURPRESA", "SURPRISE"), 9: L("CLASSE", "CLASSY") })[m[0]], nome: L(m[1], m[2]), desc: L(m[3], m[4]), pronto: !!m[5] }));
     const ICONES = ["jokerlaugh", "crazytofu", "wafflemania", "danceparty", "freezeskillchill", "hotpotato", "figflipper", "bossfight", "surprisesquad", "keepitclassy"];
@@ -2931,7 +2931,7 @@
     //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e por as novidades dela em NOVIDADES.
     //  Cada versao aparece uma vez so; quem pulou varias ve uma janela para cada, da mais antiga para a mais nova.
     // =====================================================================================================
-    const VERSAO_MOD = 17, NOVIDADES = {
+    const VERSAO_MOD = 18, NOVIDADES = {
         9: [["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
             ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
             ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]],
@@ -2968,7 +2968,8 @@
             ["O chip Antiparalisador saiu: agora é uma regra da partida personalizada.", "The Stun Blocker chip is gone: it's now a custom match rule."],
             ["Corrigido: a batalha online que não começava depois de uma partida interrompida.", "Fixed: online battles not starting after an interrupted match."]],
         17: [["Salas do mod liberadas para todos, na Legião do Mal: crie uma sala aberta, só para amigos ou com código.", "Mod rooms are now open to everyone, in the Legion of Doom: create an open room, friends only or with a code."],
-            ["Jogo novo: o SKIP do vídeo de abertura agora pergunta se você quer pular só o vídeo ou a batalha também.", "New game: SKIP on the opening video now asks if you want to skip only the video or the battle too."]]
+            ["Jogo novo: o SKIP do vídeo de abertura agora pergunta se você quer pular só o vídeo ou a batalha também.", "New game: SKIP on the opening video now asks if you want to skip only the video or the battle too."]],
+        18: [["Corrigido: os modificadores estavam apagados e não dava para escolher. Todos voltaram.", "Fixed: modifiers were greyed out and could not be chosen. They are all back."]]
     };
     const dono = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto";
     let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
