@@ -1,4 +1,4 @@
-//TT2MOD v=16 sha=5bf64a12c0aaeb35f0d69bdb18f4bc00f2759a84d64f6f98ed93b34e8b992538
+//TT2MOD v=17 sha=ee170f8b1ca51b6048cef974122c0cf3890d2e76cf7eee54d15189b2177a7cef
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     { const T = globalThis.TT2, M = T.memoria; if (M.apk && M.apk.tipo === "junto" && !M.logBase) {   // so no apk do dono: guarda o registro para o relatorio (antes de tudo, senao o "log" abaixo nao passa por aqui)
@@ -134,7 +134,7 @@
     // menu inicial: "Completar os tutoriais" fica so no Modo Veterano (dentro deles ha partes da historia). "Pular a batalha do Capuz" so aparece em jogo novo, quando ainda serve
     function vizinho(go) {
         if (nome(go) !== "DebugCompleteAllTuts") return; escala(go, 0); fora(go); go.method("SetActive").invoke(false); const pai = trans(go).method("get_parent").invoke(); let novo = false; try { novo = !jogador().method("HasTriggered", 1).invoke(Il2Cpp.string("PLAYER_PLAYED_INTRO_SEQUENCE")); } catch (e) { log("jogo novo?", e); }
-        const ja = filhos(pai).find(f => nome(f) === "TT2_PularCapuz"); if (ja) { if (!novo) destruir(goDe(ja)); return; } if (novo) botao("TT2_PularCapuz", pai, 0, -170.5, -2, 110, 35);
+        const ja = filhos(pai).find(f => nome(f) === "TT2_PularCapuz"); if (ja) { if (!novo) destruir(goDe(ja)); return; }   // 31/12: saiu do menu; quem pergunta agora e o SKIP do video, antes da batalha
     }
     function tratar(go, depois) {
         const n = nome(go);
@@ -275,6 +275,19 @@
             pl.method("AddCharacter", 1).overload("CharacterDefinition").invoke(d); pl.method("AcquireCharacter", 1).invoke(uid); n++;   // entra no nivel 1
         }
         salvarSemChip(); log(n, "bonecos liberados no nivel 1"); return n;
+    }
+    // no video nao existe a camera dos menus; a da batalha aparece logo depois do SKIP. A luta fica parada enquanto a pessoa decide
+    function perguntarCapuz() {
+        const Tm = C("UnityEngine.Time"), parar = x => { try { Tm.method("set_timeScale").invoke(x ? 0 : 1); } catch (e) { log("tempo", e); } }; let n = 0;
+        const lutar = () => parar(false);
+        const passo2 = () => { const j = perguntar(L("Tem certeza?", "Are you sure?"), L("Essa batalha ensina como as lutas funcionam e começa a história.\n\nSe é a sua primeira vez, é melhor não pular.", "This battle teaches you how fighting works and starts the story.\n\nIf it's your first time, it's better not to skip it."), L("Já sei jogar", "I can play"), L("Quero ver", "Show me"), () => {
+                parar(false); C("NewGameIntroController").field("completeAllTutorialsMode").value = true; log("batalha do Capuz pulada pelo SKIP"); C("LoadingScreenCover").method("LoadScene", 5).invoke(S("NewGameIntro"), true, NADA, false, NADA);
+            }, { aoNegar: lutar, h: 300, tam: 18, corSim: "amarelo", corNao: "verde" }); if (!j) lutar(); };
+        const olhar = () => setTimeout(() => nativo(() => { try {
+            if (n++ > 80 || !achar("NewGameIntroController").length) return; if (C("GUICamera").method("get_instance").invoke().isNull() || C("BattleController").method("get_instance").invoke().isNull()) return olhar();
+            const j = perguntar(L("Pular", "Skip"), L("O vídeo foi pulado. Quer pular a batalha também?", "Video skipped. Skip the battle too?"), L("Quero lutar", "Let me fight"), L("Pular batalha", "Skip battle"), lutar, { aoNegar: passo2, h: 230, tam: 20 });
+            if (j) { parar(true); j.voltar = () => { j.fechar(); lutar(); }; }
+        } catch (e) { parar(false); log("perguntar do Capuz", e); } }), 150); olhar();
     }
     function pularCapuz(item) {
         if (!jogador().method("HasTriggered", 1).invoke(Il2Cpp.string("PLAYER_PLAYED_INTRO_SEQUENCE")) && !C("NewGameIntroController").field("completeAllTutorialsMode").value)
@@ -1830,14 +1843,14 @@
     //  A parte de rede fica em online.js
     // =====================================================================================================
     const MODIF = [   // tipo do jogo, nome e explicacao curta
-        [4, "Esfriamento do Sr. Frio", "Mr. Freeze's Skill Chill", "Cada habilidade usada fica congelada por um tempo.", "Each ability goes into a cooldown after being used.", true],
-        [6, "Trocador de Boneco", "Fig Flipper", "Usou uma habilidade, o boneco é trocado.", "Your fig is swapped after every ability.", true],
-        [9, "Mantenha a Classe", "Keep It Classy", "A vantagem de classe vale muito mais.", "Class advantage matters a lot more.", true],
-        [2, "Mania de Waffle", "Wafflemania", "Waffles tapam as habilidades.", "Waffles cover the abilities.", true],
-        [3, "Baile!", "Dance Party!", "Todo mundo dançando!", "Everybody dance!", true],
-        [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle.", true],
-        [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle.", true],
-        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!", true],
+        [4, "Esfriamento do Sr. Frio", "Mr. Freeze's Skill Chill", "Cada habilidade usada fica congelada por um tempo.", "Each ability goes into a cooldown after being used."],
+        [6, "Trocador de Boneco", "Fig Flipper", "Usou uma habilidade, o boneco é trocado.", "Your fig is swapped after every ability."],
+        [9, "Mantenha a Classe", "Keep It Classy", "A vantagem de classe vale muito mais.", "Class advantage matters a lot more."],
+        [2, "Mania de Waffle", "Wafflemania", "Waffles tapam as habilidades.", "Waffles cover the abilities."],
+        [3, "Baile!", "Dance Party!", "Todo mundo dançando!", "Everybody dance!"],
+        [0, "Fábrica de Risadas do Coringa", "Joker's Laugh Factory", "Dentes tagarelas aparecem na batalha.", "Chattering teeth show up in battle."],
+        [1, "Tofu Maluco", "Crazy Tofu!", "Aparece tofu o tempo todo.", "Tons of tofu throughout the battle."],
+        [5, "Batata Quente", "Hot Potato", "Devolva a bomba de batata para o adversário!", "Send the potato bomb back at your opponent!"],
         [8, "Esquadrão Surpresa", "Surprise Squad", "Os bonecos da batalha são sorteados.", "The figs for this battle are random.", true]
     ].map(m => ({ tipo: m[0], curto: ({ 0: L("CORINGA", "JOKER"), 1: "TOFU", 2: "WAFFLE", 3: L("BAILE", "DANCE"), 4: L("SR. FRIO", "MR. FREEZE"), 5: L("BATATA", "POTATO"), 6: L("TROCADOR", "FLIPPER"), 8: L("SURPRESA", "SURPRISE"), 9: L("CLASSE", "CLASSY") })[m[0]], nome: L(m[1], m[2]), desc: L(m[3], m[4]), pronto: !!m[5] }));
     const ICONES = ["jokerlaugh", "crazytofu", "wafflemania", "danceparty", "freezeskillchill", "hotpotato", "figflipper", "bossfight", "surprisesquad", "keepitclassy"];
@@ -2520,6 +2533,10 @@
     T.gancho("LegionOfDoomController", "BeginBattle", 1, { entra() { this.r = salaDoMod(); if (this.r) { const v = lerProp(this.r, "TT2G") === "1"; this.r.handle.add(0x39).writeU8(v ? 1 : 0); log("sala do mod: vale rating", v); } }, sai() { if (!this.r || !foto.method("get_IsMasterClient", 0).invoke()) return; const r = this.r; r.handle.add(0x39).writeU8(1); r.method("set_IsVisible", 1).invoke(false); r.method("set_IsOpen", 1).invoke(false); } });
     T.gancho("LoadingScreenCover", "LoadScene", 5, { entra() { if (ts) { ts.foi = true; nativo(() => { if (ts) ts.j.fechar(); }); } } });
 
+    // SKIP do video de abertura: pula so o video, ou a batalha tambem (com um segundo aviso, porque ela ensina a lutar)
+    { const D = C("NewGameIntroController").nestedClasses.find(k => k.name === "<>c__DisplayClass28_0"), m = D.method("<Start>b__2", 0), cb = new NativeCallback((eu, mi) => { m.invokeRaw(eu); try {
+          if (C("BattleController").method("get_instance").invoke().isNull() && !C("NewGameIntroController").field("completeAllTutorialsMode").value) nativo(perguntarCapuz);   // o SKIP do segundo video, depois da batalha, nao pergunta
+      } catch (e) { log("skip do video", e); } }, "void", ["pointer", "pointer"]); Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
     function barraNivel(v) { try { const l = achar("LegionOfDoomController")[0], b = l && l.field("rankUpBar").value; if (b && T.vivo(b)) ligar(goDe(b), v); } catch (e) { log("barra de nivel", e); } }   // a barra do nivel aparece por cima da janela
     function janelaSalas(n, h, titulo) {   // troca de tela dentro das salas sem sair da rede
         const velha = ts; if (velha) { velha.troca = true; velha.j.fechar(); }
@@ -2540,7 +2557,7 @@
         w.vazia = texto(c, "Vazia", " ", 0, 10, -4, 290, 80, 17, 5, { quebra: true, min: 9 }); w.status = texto(c, "Status", " ", 0, -162, -4, 320, 24, 14, 5, { min: 8 });
         botaoUI(c, "Recentes", "amarelo", L("Batalhas recentes", "Recent battles"), 84, -194, -4, 160, 30, () => { if (!ts.ocupado) abrirRecentes(); }, { tam: 14, min: 8 });
         botaoUI(c, "Regiao", "azul", L("Região: ", "Region: ") + nomeReg(regEscolhida()), -84, -194, -4, 160, 30, () => { if (!ts.ocupado) escolherRegiao(); }, { tam: 14, min: 8 });
-        botaoUI(c, "Relatorio", "roxo", L("Enviar relatório do teste", "Send test report"), 0, -238, -4, 230, 30, enviarRelatorio, { tam: 15 });
+        if (dono()) botaoUI(c, "Relatorio", "roxo", L("Enviar relatório do teste", "Send test report"), 0, -238, -4, 230, 30, enviarRelatorio, { tam: 15 });
         if (recado) w.recado = { s: recado, ate: Date.now() + 5000 }; pintarSalas(); animar("salas", rolarSalas); atualizarSalas();
     }
     const nomeFiltro = f => f === 0 ? L("Todos", "All") : f === -1 ? "Normal" : f === 99 ? L("Aleatório", "Random") : f === 98 ? CLASSICO.nome : f === 97 ? L("Personalizada", "Custom") : MODIF.find(m => m.tipo === f - 1).nome;
@@ -2770,7 +2787,6 @@
     const OPCOES_TV = [["battleOnlineBtn", 69, 73], ["battleNearbyBtn", 25, 38], ["friendsListBtn", -19, 3], ["battleCPUBtn", -63, -67]];
     function arrumarTV(lod, com) { for (const [campo, antes, depois] of OPCOES_TV) { const go = goDe(lod.field(campo).value), y = com ? depois : antes; lugar(go, 5, y, 0); escala(go, com ? 0.9 : 1); } }
     function botaoSalas() {
-        if (!dono()) return;   // em teste: so no apk do dono do mod
         const lod = achar("LegionOfDoomController")[0]; if (!lod) return; if (T.vivo(T.memoria.botaoSalas)) destruir(T.memoria.botaoSalas);
         const modelo = goDe(lod.field("friendsListBtn").value), cam = modelo.method("get_layer").invoke(), go = vazio(trans(lod.field("baseMenu").value), "TT2_BotaoSalas", 5, -32, 0, cam); ligar(go, false);
         const t = texto(trans(go), "Texto", L("SALAS DO MOD", "MOD ROOMS"), 0, 0, 0, 260, 40, 25, cam, { cor: [0.68, 0.45, 0.92] }); trans(goDe(t)).method("set_localScale").invoke(v3(1, 1.5, 1));
@@ -2915,7 +2931,7 @@
     //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e por as novidades dela em NOVIDADES.
     //  Cada versao aparece uma vez so; quem pulou varias ve uma janela para cada, da mais antiga para a mais nova.
     // =====================================================================================================
-    const VERSAO_MOD = 16, NOVIDADES = {
+    const VERSAO_MOD = 17, NOVIDADES = {
         9: [["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
             ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
             ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]],
@@ -2925,8 +2941,8 @@
         11: [["Música de batalha: agora dá para adicionar as suas músicas, em Configurações.", "Battle music: you can now add your own songs, in Settings."],
             ["Escolha uma só ou ligue o sorteio e marque as que podem tocar.", "Pick just one, or turn on shuffle and check the ones you want."]],
         12: [["Corrigido: os botões de Configurações apareciam por cima da janela de música.", "Fixed: Settings buttons were showing on top of the music window."]],
-        13: [["Salas do mod, na Legião do Mal: veja quem está esperando e escolha onde entrar, ou jogue com um amigo por código.", "Mod rooms, in the Legion of Doom: see who is waiting and choose where to join, or play a friend by room code.", true],
-            ["Batalhas recentes, dentro de Salas do mod: resultado, modo e o código de quem você enfrentou.", "Recent battles, inside Mod rooms: result, mode and the code of who you played.", true],
+        13: [["Salas do mod, na Legião do Mal: veja quem está esperando e escolha onde entrar, ou jogue com um amigo por código.", "Mod rooms, in the Legion of Doom: see who is waiting and choose where to join, or play a friend by room code."],
+            ["Batalhas recentes, dentro de Salas do mod: resultado, modo e o código de quem você enfrentou.", "Recent battles, inside Mod rooms: result, mode and the code of who you played."],
             ["Depois da batalha online: peça revanche ou adicione a pessoa, se ela também tiver o mod.", "After an online battle: ask for a rematch or add the player, if they have the mod too."],
             ["Modo Clássico: sem chips, sem habilidades douradas e sem acessórios.", "Classic mode: no chips, no golden abilities, no accessories."],
             ["Lista de amigos: troque seu código de amizade e entre em servidores de comunidade por código.", "Friends list: change your friend code and join community servers with a code."],
@@ -2946,11 +2962,13 @@
             ["Corrigido: pausar ou virar a tela durante a troca de sala ou de dia e noite.", "Fixed: pausing or rotating the screen during room changes or the day and night card."]],
         16: [["Partida personalizada: escolha um modificador e as regras, como sem chips, sem acessórios ou sem paralisia. Os dois precisam da versão 16.", "Custom match: pick a modifier and the rules, like no chips, no accessories or no stuns. Both players need version 16."],
             ["Tipo de batalha: o Aleatório agora fica dentro de Modificador, e o Clássico virou Raiz.", "Battle type: Random is now inside Modifier."],
-            ["Salas do mod: opção \"Só amigos\", com código fixo, e amigos em verde. Toque na sala para ver as regras.", "Mod rooms: \"Friends only\" option with a fixed code, and friends in green. Tap a room to see its rules.", true],
-            ["Salas do mod: quem está no mesmo país agora vê as mesmas salas.", "Mod rooms: players in the same country now see the same rooms.", true],
+            ["Salas do mod: opção \"Só amigos\", com código fixo, e amigos em verde. Toque na sala para ver as regras.", "Mod rooms: \"Friends only\" option with a fixed code, and friends in green. Tap a room to see its rules."],
+            ["Salas do mod: quem está no mesmo país agora vê as mesmas salas.", "Mod rooms: players in the same country now see the same rooms."],
             ["Legião: toque na telinha do seu código para copiar ou trocar.", "Legion: tap the screen with your code to copy or change it."],
             ["O chip Antiparalisador saiu: agora é uma regra da partida personalizada.", "The Stun Blocker chip is gone: it's now a custom match rule."],
-            ["Corrigido: a batalha online que não começava depois de uma partida interrompida.", "Fixed: online battles not starting after an interrupted match."]]
+            ["Corrigido: a batalha online que não começava depois de uma partida interrompida.", "Fixed: online battles not starting after an interrupted match."]],
+        17: [["Salas do mod liberadas para todos, na Legião do Mal: crie uma sala aberta, só para amigos ou com código.", "Mod rooms are now open to everyone, in the Legion of Doom: create an open room, friends only or with a code."],
+            ["Jogo novo: o SKIP do vídeo de abertura agora pergunta se você quer pular só o vídeo ou a batalha também.", "New game: SKIP on the opening video now asks if you want to skip only the video or the battle too."]]
     };
     const dono = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto";
     let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
