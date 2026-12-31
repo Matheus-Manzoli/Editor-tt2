@@ -1,4 +1,4 @@
-//TT2MOD v=15 sha=930a9692bd1909205dcd175a14f5f98e5201dc9ec6aac0314502fe2ce7538602
+//TT2MOD v=16 sha=5bf64a12c0aaeb35f0d69bdb18f4bc00f2759a84d64f6f98ed93b34e8b992538
 // MOD DO TT2 - menu DEBUG. Edite e salve: com o jogo aberto, a mudanca chega em 1 a 2 segundos.
 (function () {
     { const T = globalThis.TT2, M = T.memoria; if (M.apk && M.apk.tipo === "junto" && !M.logBase) {   // so no apk do dono: guarda o registro para o relatorio (antes de tudo, senao o "log" abaixo nao passa por aqui)
@@ -1503,6 +1503,7 @@
     }
     const rotuloServidor = () => L("Servidor de amigos: ", "Friends server: ") + doIdioma(SERVIDORES[servidor()].nome);
     // servidores que a pessoa adiciona (so no apk do dono do mod, por enquanto): nome + App ID do Photon Chat, guardados em servidores.json
+    const SERV_LIVRE = false;   // desligado ate o servidor da comunidade comecar a lotar (decisao do dono do mod): true volta com adicionar e codigo
     const podeServidor = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto", APP_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, MAX_SERV = 3;
     function lerServidores() {
         SERVIDORES.length = 2; abrirPasta(); let l = []; try { l = JSON.parse(arq.lerTexto(base + "/servidores.json")); } catch (e) { }
@@ -1600,7 +1601,7 @@
         }, { corSim: "vermelho", aoNegar: escolherServidor });
     }
     function escolherServidor() {
-        if (janelas.length) return; const ns = SERVIDORES.length, cabeMais = ns < 2 + MAX_SERV, pode = podeServidor() && cabeMais, h = 290 + 88 * (ns - 2) + (cabeMais ? 46 : 0), alto = h / 2;
+        if (janelas.length) return; const ns = SERVIDORES.length, cabeMais = ns < 2 + MAX_SERV, pode = SERV_LIVRE && podeServidor() && cabeMais, h = 290 + 88 * (ns - 2) + (cabeMais ? 46 : 0), alto = h / 2;
         const j = janela("TT2_Servidores", 340, h, L("Servidor de amigos", "Friends server"), -330, null);
         botaoUI(j.c, "Fechar", "vermelho", null, 145, alto - 21, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
         SERVIDORES.forEach((v, i) => {
@@ -1612,7 +1613,8 @@
             if (v.meu) botaoUI(j.c, "Excluir", "vermelho", L("Excluir", "Delete"), 99, y - 18, -4, 84, 28, () => { j.fechar(); excluirServidor(i); }, { tam: 15 });
         });
         if (pode) botaoUI(j.c, "Adicionar", "roxo", L("Adicionar servidor", "Add server"), -77, -alto + 82, -4, 150, 36, () => { j.fechar(); novoServidor(); }, { tam: 16, min: 9 });
-        if (cabeMais) botaoUI(j.c, "PorCodigo", "azul", L("Tenho um código", "I have a code"), pode ? 77 : 0, -alto + 82, -4, pode ? 150 : 220, 36, () => { j.fechar(); porCodigo(); }, { tam: 16, min: 9 });
+        if (!SERV_LIVRE && cabeMais) botaoUI(j.c, "Adicionar", "roxo", L("Adicionar servidor", "Add server"), 0, -alto + 82, -4, 220, 36, () => { j.fechar(); perguntar(L("Adicionar servidor", "Add server"), L("Por enquanto, o melhor é todo mundo usar o mesmo servidor: assim fica mais fácil se encontrar.\n\nSe ele começar a lotar, esta opção vai ser liberada para as comunidades terem o próprio servidor.", "For now it's best for everyone to use the same server, so it's easier to find each other.\n\nIf it starts filling up, this option will open so communities can have their own server."), L("Entendi", "Got it"), null, escolherServidor, { h: 290, tam: 17 }); }, { tam: 17, min: 9 });
+        if (SERV_LIVRE && cabeMais) botaoUI(j.c, "PorCodigo", "azul", L("Tenho um código", "I have a code"), pode ? 77 : 0, -alto + 82, -4, pode ? 150 : 220, 36, () => { j.fechar(); porCodigo(); }, { tam: 16, min: 9 });
         texto(j.c, "Dica", L("Use o mesmo do seu amigo para receber os convites.\nNas batalhas não muda nada.", "Use the same one as your friend to get invites.\nBattles are not affected."), 0, -alto + 40, -4, 304, 34, 13, 5, { quebra: true });
     }
     try { lerServidores(); } catch (e) { log("servidores", e); }
@@ -1655,6 +1657,17 @@
         painel.ponto.method("set_color").invoke(cor(...c)); mudar(painel.nome, e === "online" ? "Online" : e === "conectando" ? L("Conectando", "Connecting") : "Offline"); pintar(painel.nome, c);
         mudar(painel.msg, msg); mudar(painel.botao, botao);
     }
+    // nome livre: SO no apk do dono do mod (junto). Nunca nas versoes do amigo ou do publico
+    T.gancho("ChooseNameMenu", "Init", 0, { entra(a) { this.m = a[0]; }, sai() { if (!T.memoria.apk || T.memoria.apk.tipo !== "junto") return; const p = this.m; T.principal(() => nativo(() => { try {
+        const m = Obj(p); if (!T.vivo(m)) return; const pai = trans(goDe(m)); if (filhos(pai).some(f => nome(f) === "TT2_NomeLivre")) return;
+        botaoUI(pai, "TT2_NomeLivre", "azul", L("Escrever nome", "Type a name"), 0, -40, -20, 170, 38, () => { const at = txt(dados().method("get_PlayerName").invoke()) || ""; digitar(at, L("Seu nome", "Your name"), v => { const n = v.replace(/[<>\n\r~]/g, "").trim().slice(0, 16); if (!n) return som("erro"); const f = m.field("NameSelected").value; if (T.vivo(m) && !f.isNull()) { f.method("Invoke", 1).invoke(S(n)); log("nome livre salvo"); } }, 0, 16); }, { tam: 19 });
+    } catch (e) { log("nome livre", e); } })); } });
+    // a telinha com o codigo vira o botao "Meu codigo", com uma frase pequena embaixo
+    function tvCodigo() {
+        const m = achar("LegionOfDoomController")[0]; if (!m) return; const cod = m.field("friendCodeText").value; if (!T.vivo(cod)) return; const x = trans(goDe(cod)), pai = x.method("get_parent").invoke(), p = x.method("get_localPosition").invoke(), px = p.field("x").value, py = p.field("y").value, pz = p.field("z").value;
+        if (filhos(pai).some(f => nome(f) === "TT2_TvCodigo")) return; const g = trans(vazio(pai, "TT2_TvCodigo", px, py, pz - 1, 5));
+        texto(g, "Dica", L("Meu código", "My code"), 0, 25, 0, 78, 20, 17, 5, { min: 6, cor: COR_LEGIAO.verde, tv: 1.25 }); area(g.method("get_gameObject").invoke(), 170, 64, () => { som("clique"); meuCodigoTela(); });
+    }
     function montarPainel(menu) {
         const pai = trans(goDe(menu)); for (const f of filhos(pai)) if (nome(f) === "TT2_Rede") { pintarRede(); return; }
         // abre espaco: a lista de amigos desce e fica do tamanho do que sobrou
@@ -1665,7 +1678,7 @@
         const po = figura(t, "Ponto", "menu_pagecounter_circle", -100, 12, -3, 0.85, 5);
         painel = { ponto: pega(po, C("tk2dSprite").type.object), nome: texto(t, "Estado", "Offline", -40, 12, -3, 96, 22, 18, 5, { alinha: 513 }), msg: texto(t, "Motivo", " ", 0, -12, -3, 214, 24, 12, 5, { quebra: true, min: 6 }) };
         painel.botao = botaoUI(t, "Tentar", "amarelo", L("Tentar de novo", "Try again"), 62, 12, -4, 92, 22, tentarAgora, { tam: 14 }).texto;
-        painel.servidor = botaoUI(t, "Servidor", "roxo", rotuloServidor(), -2, -246, -4, 232, 32, escolherServidor, { tam: 15 }).texto; botaoUI(t, "MeuCodigo", "azul", L("Meu código", "My code"), -2, 74, -4, 110, 24, meuCodigoTela, { tam: 13 }); lugarServidor(); pintarRede();
+        painel.servidor = botaoUI(t, "Servidor", "roxo", rotuloServidor(), -2, -246, -4, 232, 32, escolherServidor, { tam: 15 }).texto; try { tvCodigo(); } catch (e) { log("tv do codigo", e); } lugarServidor(); pintarRede();
     }
     const formatado = c => C("FriendCodeGenerator").method("GetFormattedCode", 1).invoke(S(c)).content, COD_ANT = "TT2MOD_CODIGO_ANTIGO";
     function mudarCodigo(novo) {
@@ -1845,48 +1858,131 @@
     }
     const meuNome = () => { try { const n = jogador().method("get_pvpData").invoke().field("playerName").value; return n.isNull() ? L("Você", "You") : n.content; } catch (e) { return L("Você", "You"); } };
     // modo CLASSICO (do mod, nao e modificador do jogo): os dois lutam sem chip, sem habilidade dourada e sem acessorio. Nada muda no save: vale so enquanto a batalha dura
-    const CLASSICO = { tipo: -1, nome: L("Clássico", "Classic"), curto: L("Clássico", "Classic"), desc: L("Sem chips, sem habilidades douradas e sem acessórios.", "No chips, no golden abilities, no accessories."), pronto: true };
+    const CLASSICO = { tipo: -1, nome: L("Raiz", "Classic"), curto: L("Raiz", "Classic"), desc: L("Sem chips, sem habilidades douradas e sem acessórios.", "No chips, no golden abilities, no accessories."), pronto: true };
     function iconeClassico(pai, x, y, z, tam) {   // mesmo losango dos outros modos, com a moeda dos Titas
         const g = icone(pai, null, x, y, z, tam); if (colecaoMenu()) { const m = pecaMenu(pai, "Moeda", "menu_accessory_coin_titans", x, y, z - 2, 0, 0, 5); escala(m, tam / 66); } return g;
     }
-    function ligarClassico() {
-        const tirados = []; for (const c of lista(jogador().method("get_activeParty").invoke())) { const chip = c.field("_modChip").value; if (!chip.isNull()) { c.method("get_modChipSlot").invoke().method("Remove", 0).invoke(); tirados.push(guarda(c)); } }
-        T.memoria.classico = { tirados }; for (const c of lista(jogador().method("get_activeParty").invoke())) c.method("set_hitPoints").invoke(c.method("get_maxHitPoints").invoke());
-        for (const p of achar("AccessorySelectorBar", true)) ligar(goDe(p), false); log("modo classico ligado, chips guardados:", tirados.length);
+    function ligarClassico(f = 7) {   // f: quais regras valem (bits de REGRAS); o classico e dourada + chip + acessorio
+        const tirados = []; if (f & 2) for (const c of lista(jogador().method("get_activeParty").invoke())) { const chip = c.field("_modChip").value; if (!chip.isNull()) { c.method("get_modChipSlot").invoke().method("Remove", 0).invoke(); tirados.push(guarda(c)); } }
+        T.memoria.classico = { tirados, f }; for (const c of lista(jogador().method("get_activeParty").invoke())) c.method("set_hitPoints").invoke(c.method("get_maxHitPoints").invoke());
+        if (f & 4) for (const p of achar("AccessorySelectorBar", true)) ligar(goDe(p), false); log("regras ligadas:", f, "| chips guardados:", tirados.length);
+    }
+    // a batalha estava fechando e o efeito do chip nao ligou (o chip em si continua no boneco): tenta de novo com a tela nova carregada
+    const foraDaBatalha = sl => { sl.field("<isBattleReady>k__BackingField").value = false; sl.field("_battleController").value = NADA; };   // senao o jogo tenta ligar o efeito numa batalha que ja fechou
+    function religarChip(c, n) {
+        setTimeout(() => nativo(() => { try { if (T.memoria.classico || !T.vivoObj(c)) return; const sl = c.method("get_modChipSlot").invoke(), chip = c.field("_modChip").value; if (chip.isNull()) return; sl.field("_modChip").value = NADA; foraDaBatalha(sl); sl.method("Insert", 1).invoke(chip); log("chip religado", n); } catch (e) { if (n < 5) religarChip(c, n + 1); else log("religar chip", e); } }), 2000);
     }
     function desligarClassico() {
         const k = T.memoria.classico; if (!k) return; T.memoria.classico = null;
-        for (const c of k.tirados) try { const chip = c.field("_modChip").value, sl = c.method("get_modChipSlot").invoke(); if (!chip.isNull() && sl.field("_modChip").value.isNull()) sl.method("Insert", 1).invoke(chip); } catch (e) { log("devolver chip", e); }
-        log("modo classico desligado, chips devolvidos:", k.tirados.length);
+        for (const c of k.tirados) try { const chip = c.field("_modChip").value, sl = c.method("get_modChipSlot").invoke(); if (!chip.isNull() && sl.field("_modChip").value.isNull()) { foraDaBatalha(sl); sl.method("Insert", 1).invoke(chip); } } catch (e) { religarChip(c, 0); }
+        for (const [c, l] of ordens.values()) try { if (T.vivoObj(c)) porOrdem(c.field("_abilities").value, l); } catch (e) { log("devolver ordem", e); } ordens.clear();
+        log("regras desligadas, chips devolvidos:", k.tirados.length);
     }
+    // boneco bloqueado na personalizada: para o jogo ele "nao pode ser usado nesta batalha" (a mesma regra dos torneios). Nao vai para a seta, e o sorteio do fim do tempo tambem pula ele
+    const uidBoneco = c => c.method("get_characterDefinition").invoke().method("get_uid").invoke();
+    function bloqueado(c) {
+        const ban = T.memoria.classico && T.memoria.classico.ban; if (!ban || !ban.length || !c || c.isNull() || !ban.includes(uidBoneco(c))) return false;
+        return lista(jogador().method("get_activeParty").invoke()).some(x => !ban.includes(uidBoneco(x)));   // time inteiro bloqueado: deixa jogar, senao a batalha trava
+    }
+    T.gancho("PreBattleParty", "CanUseCharacterInBattle", 1, { entra(a) { this.c = a[1]; }, sai(r) { try { if ((r.toInt32() & 1) && bloqueado(Obj(this.c))) r.replace(ptr(0)); } catch (e) { log("bloqueado", e); } } });
+    T.gancho("PreBattleParty", "SetCharacterForArrow", 2, { entra(a) { try { if (a[1].isNull() || !bloqueado(Obj(a[1]))) return; const n = nomeBoneco(Obj(a[1]).method("get_characterDefinition").invoke()); nativo(() => { som("erro"); caixinha(n + L(" está bloqueado nesta partida", " is blocked in this match"), 3000); }); } catch (e) { log("bloqueado", e); } } });
+    // convite de personalizada na tela CONVITES: mostra as regras antes de aceitar
+    { const m = C("InviteEntry").method("HandleAcceptClicked", 0), cb = new NativeCallback((eu, mi) => { try {
+          const o = Obj(eu), br = o.field("battleRequest").value, id = br.isNull() ? null : txt(br.field("playerId").value), e = id ? regraDoConvite(br) : null;
+          if (e && e.modo === "pers") { const en = breve(o), q = txt(o.field("playerNameTextMesh").value.method("get_text").invoke()) || "?"; nativo(() => verRegras(q, e, L("Aceitar", "Accept"), () => { if (T.vivo(en) && conviteDe(id)) m.invokeRaw(en.handle); })); return; }
+      } catch (e) { log("aceitar convite", e); } m.invokeRaw(eu); }, "void", ["pointer", "pointer"]); Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
+    const ordens = new Map();   // bonecos com a ordem das habilidades trocada nesta batalha
     paradas.push(() => { try { desligarClassico(); } catch (e) { log("classico", e); } });
-    for (const [m, n] of [["get_modChip", 0], ["get_shinyRank", 0], ["IsAbilityShiny", 1]]) T.gancho("Character", m, n, { sai(r) { if (T.memoria.classico) r.replace(ptr(0)); } });
+    for (const [m, n, bit] of [["get_modChip", 0, 2], ["get_shinyRank", 0, 1], ["IsAbilityShiny", 1, 1]]) T.gancho("Character", m, n, { sai(r) { if (semRegra(bit)) r.replace(ptr(0)); } });
+    // ordem original: arruma a lista do boneco (dos dois lados) quando a barra e montada; no fim devolve a de quem e nosso
+    const porOrdem = (l, itens) => itens.forEach((x, i) => l.method("set_Item", 2).invoke(i, x));
+    function ordemOriginal(c) {
+        const k = c.handle.toString(); if (ordens.has(k)) return; const l = c.field("_abilities").value; if (l.isNull()) return; const hs = lista(l); if (hs.length < 2) return;
+        const sl = lista(c.method("get_characterDefinition").invoke().method("get_orderedSlots").invoke()), lugar = h => { const a = c.method("GetAbilitySlot", 1).invoke(h); return a.isNull() ? 99 : sl.findIndex(x => x.handle.equals(a.handle)); };
+        const certos = hs.map((h, i) => [lugar(h), i, h]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]); ordens.set(k, [guarda(c), hs]); if (certos.some((h, i) => !h.handle.equals(hs[i].handle))) { porOrdem(l, certos); log("ordem original:", nomeBoneco(c.method("get_characterDefinition").invoke())); }
+    }
+    T.gancho("Character", "get_abilities", 0, { entra(a) { if (!semRegra(8)) return; try { ordemOriginal(Obj(a[0])); } catch (e) { log("ordem original", e); } } });
+    // paralisia: o efeito nem entra (vale para os dois lados, nos dois celulares)
+    { const lib = Process.findModuleByName("libil2cpp.so"), CMM = [0xe80000, 0xe90000];   // ChallengeModeManager: a pausa que faz parte do modificador escolhido (Baile, Waffle, Coringa) continua
+      const m = C("StatusEffectManager").method("AddActionMeterStatusEffect", 2), cb = new NativeCallback(function (eu, mt, ef, mi) { try { if (semRegra(32) && !ef.isNull() && Obj(ef).class.name === "ActionMeterDisabler") { const de = Number(this.returnAddress.sub(lib.base)); if (de < CMM[0] || de > CMM[1]) { log("paralisia bloqueada"); return; } } } catch (e) { log("bloquear paralisia", e); } m.invokeRaw(eu, mt, ef); }, "void", ["pointer", "pointer", "pointer", "pointer"]); Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
     T.gancho("LegionOfDoomController", "OnEnable", 0, { entra() { if (T.memoria.classico) nativo(desligarClassico); } });
-    T.gancho("BattleController", "Awake", 0, { entra() { if (!T.memoria.classico) return; const d = C("BattleController").field("battleDefinition").value; if (d.isNull()) return; d.field("accessoryUID").value = -1; d.field("enemyAccessoryUID").value = -1; } });
+    T.gancho("BattleController", "Awake", 0, { entra() { if (!semRegra(4)) return; const d = C("BattleController").field("battleDefinition").value; if (d.isNull()) return; d.field("accessoryUID").value = -1; d.field("enemyAccessoryUID").value = -1; } });
+    // ---- PARTIDA PERSONALIZADA: modificador (ou nenhum) + regras + bonecos bloqueados. Nada muda no save: vale so enquanto a batalha dura ----
+    const REGRAS = [   // bit, nome, resumo
+        [1, L("Sem habilidades douradas", "No golden abilities")], [2, L("Sem chips", "No mod chips")], [4, L("Sem acessórios", "No accessories")], [8, L("Habilidades na ordem original", "Original ability order")],
+        [16, L("Sem Superparalisador", "No Super Stunner")], [32, L("Sem nenhuma paralisia", "No stuns at all")]
+    ].map(r => ({ b: r[0], nome: r[1] }));
+    const bonecoPorUid = u => lista(banco().method("get_characters").invoke()).find(d => T.vivo(d) && d.method("get_uid").invoke() === u);
+    const nomeBoneco = d => { const n = d.method("get_characterName").invoke(); return n.isNull() ? "?" : n.content; };
+    const nomeBase = e => !e.base ? L("Sem modificador", "No modifier") : e.base === "roleta" ? L("Modificador aleatório", "Random modifier") : e.base.nome;
+    const linhasPers = e => [e.base ? nomeBase(e) : null, ...REGRAS.filter(r => e.f & r.b).map(r => r.nome), e.ban.length ? L("Bloqueados: ", "Blocked: ") + e.ban.map(u => { const d = bonecoPorUid(u); return d ? nomeBoneco(d) : "?"; }).join(", ") : null].filter(Boolean);
+    const persona = (base, f, ban) => { const e = { modo: "pers", base: base || null, f: f || 0, ban: ban || [] }; e.m = { tipo: -2, nome: L("Personalizada", "Custom"), curto: L("PERSONAL.", "CUSTOM"), pronto: true, get desc() { return linhasPers(e).join(", ") || L("Sem nenhuma regra.", "No rules."); } }; return e; };
+    const semRegra = (bit) => !!T.memoria.classico && !!(T.memoria.classico.f & bit);
+    const iconeModo = (pai, e, x, y, z, tam) => {   // o losango de qualquer modo
+        if (e.modo === "normal") return null; if (e.modo === "classico") return iconeClassico(pai, x, y, z, tam); if (e.modo === "fixo") return icone(pai, e.m.tipo, x, y, z, tam);
+        const g = icone(pai, null, x, y, z, tam); texto(pai, "Sinal", e.modo === "roleta" ? "?" : "+", x, y, z - 4, tam * 0.8, tam * 0.68, tam * 0.58, 5, { cor: AMARELO }); return g;
+    };
     const nomeModo = e => e.modo === "normal" ? L("Batalha normal", "Normal battle") : e.modo === "roleta" ? L("Modificador aleatório", "Random modifier") : e.m.nome;
-    const descModo = e => e.modo === "normal" ? L("Sem nenhum modificador.", "No modifiers.") : e.modo === "roleta" ? L("A roleta decide quando os dois entrarem.", "The roulette decides once both players join.") : e.m.desc;
+    const descModo = e => e.modo === "normal" ? L("Sem nenhum modificador.", "No modifiers.") : e.modo === "roleta" ? L("A roleta sorteia um quando os dois entrarem.", "The roulette picks one once both players join.") : e.m.desc;
     // 1) quem convida escolhe
     function escolherModo(amigo, aoEscolher) {
-        const j = janela("TT2_Modo", 340, 362, L("Tipo de batalha", "Battle type"), -330, null); j.escolha = true;
-        botaoUI(j.c, "Fechar", "vermelho", null, 145, 160, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
-        texto(j.c, "Contra", L("Contra ", "Against ") + amigo, 0, 119, -3, 300, 24, 18, 5);
+        const j = janela("TT2_Modo", 340, 346, L("Tipo de batalha", "Battle type"), -330, null); j.escolha = true;
+        botaoUI(j.c, "Fechar", "vermelho", null, 145, 152, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
+        texto(j.c, "Contra", L("Contra ", "Against ") + amigo, 0, 114, -3, 300, 24, 18, 5);
         const op = (y, est, tit, sub, f) => { botaoUI(j.c, "Opcao", est, tit, 0, y, -4, 290, 36, f, { tam: 19 }); texto(j.c, "Sub", sub, 0, y - 26, -4, 300, 16, 11, 5, { cor: [0.85, 0.88, 1] }); };
-        op(89, "verde", L("Normal", "Normal"), L("Do jeito que o jogo sempre foi", "The way the game has always been"), () => { j.fechar(); aoEscolher({ modo: "normal" }); });
-        op(29, "roxo", L("Aleatório", "Random"), MODIF.filter(m => m.pronto).length < 2 && !simulado() ? L("Em breve", "Coming soon") : L("Você gira a roleta e os dois veem o resultado", "You spin the roulette and both see the result"), () => { const ps = MODIF.filter(m => m.pronto); if (ps.length < 2 && !simulado()) return som("erro"); j.fechar(); aoEscolher({ modo: "roleta", m: ps[Math.floor(Math.random() * ps.length)] }); });
-        op(-31, "amarelo", L("Escolher modificador", "Choose a modifier"), L("Você decide a regra da batalha", "You decide the battle rule"), () => { j.fechar(); escolherModificador(amigo, aoEscolher); });
-        texto(j.c, "DoMod", L("- modo do mod -", "- mod mode -"), 0, -76, -4, 300, 15, 11, 5, { cor: [1, 0.6, 0.85] });
-        op(-102, "rosa", CLASSICO.nome, CLASSICO.desc, () => { j.fechar(); aoEscolher({ modo: "classico", m: CLASSICO }); });
+        op(80, "verde", L("Normal", "Normal"), L("Do jeito que o jogo sempre foi", "The way the game has always been"), () => { j.fechar(); aoEscolher({ modo: "normal" }); });
+        op(20, "amarelo", L("Modificador", "Modifier"), L("Escolha um ou deixe a roleta sortear", "Pick one or let the roulette decide"), () => { j.fechar(); escolherModificador(amigo, aoEscolher); });
+        op(-40, "rosa", CLASSICO.nome, CLASSICO.desc, () => { j.fechar(); aoEscolher({ modo: "classico", m: CLASSICO }); });
+        op(-100, "azul", L("Personalizada", "Custom"), L("Você monta as regras da batalha", "You set the battle rules"), () => { j.fechar(); personalizar(amigo, aoEscolher); });
     }
-    function escolherModificador(amigo, aoEscolher) {
-        const j = janela("TT2_Modificador", 356, 360, L("Modificadores", "Modifiers"), -330, null); j.escolha = true; j.voltar = () => { j.fechar(); escolherModo(amigo, aoEscolher); };
+    // a pessoa monta a partida; a ultima montagem fica guardada
+    const CHAVE_PERS = "TT2MOD_PERSONALIZADA";
+    function personalizar(amigo, aoEscolher, atual) {
+        const g = lerRegra(txt(PP.method("GetString", 2).invoke(S(CHAVE_PERS), S(""))) || ""), e = atual || (g && g.modo === "pers" ? persona(g.base, g.f, []) : persona(null, 0, []));   // bloquear bonecos saiu daqui (30/12): fica para o modo banimento, em que os dois lados bloqueiam. escolherBloqueados e bloqueado() continuam prontos
+        const j = janela("TT2_Personalizar", 352, 392, L("Partida personalizada", "Custom match"), -330, null), c = j.c; j.escolha = true; j.voltar = () => { j.fechar(); escolherModo(amigo, aoEscolher); };
+        botaoUI(c, "Fechar", "vermelho", null, 151, 175, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
+        const outra = f => { j.fechar(); f(x => personalizar(amigo, aoEscolher, x || e)); };
+        texto(c, "T1", L("MODIFICADOR", "MODIFIER"), 0, 135, -4, 300, 16, 13, 5, { cor: AMARELO }); const b = botaoUI(c, "Modificador", "roxo", nomeBase(e), 0, 109, -4, 300, 34, () => outra(v => escolherBase(e, v)), { tam: 16, min: 7, dx: e.base ? 20 : 0 }); if (e.base) iconeModo(trans(b.go), e.base === "roleta" ? { modo: "roleta" } : { modo: "fixo", m: e.base }, -126, 0, -3, 28);
+        texto(c, "T2", L("REGRAS", "RULES"), 0, 77, -4, 300, 16, 13, 5, { cor: AMARELO }); const mks = {};
+        const pintarMarcas = () => { for (const r of REGRAS) ligar(mks[r.b], !!(e.f & r.b)); };
+        REGRAS.forEach((r, i) => { mks[r.b] = caixaMarcar(c, "Regra", r.nome, 0, 52 - i * 30, 300, () => { som("clique"); e.f ^= r.b; if (r.b === 32 && e.f & 32) e.f |= 16; if (r.b === 16 && !(e.f & 16)) e.f &= ~32; pintarMarcas(); }); }); pintarMarcas();   // sem nenhuma paralisia ja inclui o Superparalisador
+        botaoUI(c, "Continuar", "verde", L("Continuar", "Continue"), 0, -151, -4, 190, 40, () => { if (!e.base && !e.f && !e.ban.length) return som("erro"); PP.method("SetString", 2).invoke(S(CHAVE_PERS), S(etiqueta(e))); PP.method("Save", 0).invoke(); j.fechar(); aoEscolher(e); }, { tam: 21 });
+    }
+    // a mesma janela "Modificadores" do convite, com "Nenhum" a mais
+    const escolherBase = (e, volta) => escolherModificador(null, x => { e.base = !x ? null : x.modo === "roleta" ? "roleta" : x.m; volta(e); }, { nenhum: true, atual: e.base, voltar: () => volta() });
+    const MAX_BAN = 6;
+    function escolherBloqueados(e, volta) {
+        const j = janela("TT2_Bloquear", 356, 446, L("Bloquear bonecos", "Block figures"), -330, null), c = j.c, sel = new Set(e.ban); j.escolha = true; j.voltar = () => { j.fechar(); volta(); }; let pag = 0, g = null; const POR = 10;
+        botaoUI(c, "Fechar", "vermelho", null, 153, 202, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
+        const todosB = lista(banco().method("get_characters").invoke()).filter(d => T.vivo(d) && d.method("get_isActive").invoke()).map(d => ({ u: d.method("get_uid").invoke(), n: nomeBoneco(d) })).sort((a, b) => a.n < b.n ? -1 : 1), pags = Math.ceil(todosB.length / POR);
+        const quantos = texto(c, "Quantos", " ", 0, 166, -4, 300, 20, 15, 5, { cor: AMARELO }), num = texto(c, "Pagina", " ", 0, -119, -4, 90, 22, 15, 5);
+        const pintarB = () => { if (T.vivo(g)) { ligar(g, false); destruir(g); } g = vazio(c, "Lista", 0, 0, -2, 5); mudar(quantos, L(`Ninguém pode usar: ${sel.size} de ${MAX_BAN}`, `Nobody can use: ${sel.size} of ${MAX_BAN}`)); mudar(num, `${pag + 1} / ${pags}`);
+            todosB.slice(pag * POR, pag * POR + POR).forEach((o, i) => botaoUI(trans(g), "Boneco", sel.has(o.u) ? "vermelho" : "verde", o.n, i % 2 ? 83 : -83, 130 - Math.floor(i / 2) * 50, -4, 158, 44, () => { if (sel.has(o.u)) sel.delete(o.u); else if (sel.size >= MAX_BAN) return som("erro"); else sel.add(o.u); som("clique"); nativo(pintarB); }, { tam: 15, min: 7 })); };
+        botaoUI(c, "Antes", "azul", "<", -90, -119, -4, 60, 32, () => { pag = (pag + pags - 1) % pags; pintarB(); }, { tam: 22 }); botaoUI(c, "Depois", "azul", ">", 90, -119, -4, 60, 32, () => { pag = (pag + 1) % pags; pintarB(); }, { tam: 22 });
+        botaoUI(c, "Pronto", "verde", L("Pronto", "Done"), 0, -176, -4, 190, 40, () => { e.ban = [...sel]; j.fechar(); volta(e); }, { tam: 20 }); pintarB();
+    }
+    // quem vai entrar ve as regras antes e decide
+    function verRegras(quem, e, sim, entrar, recusar) {
+        const ls = e.modo === "pers" ? linhasPers(e) : [nomeModo(e)], des = e.modo === "pers" ? null : descModo(e); if (des) e = Object.assign({ ban: [des] }, e);
+        if (des) ls.push(des); const h = 172 + ls.length * 28 + (e.ban.length ? 14 : 0), j = janela("TT2_Regras", 336, h, L("Regras da partida", "Match rules"), -345, null), c = j.c, topo = h / 2; j.voltar = () => j.fechar();
+        botaoUI(c, "Fechar", "vermelho", null, 143, topo - 21, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 }); texto(c, "Quem", L("Partida de ", "Match by ") + quem, 0, topo - 62, -4, 300, 24, 17, 5, { min: 9 });
+        ls.forEach((s, i) => { const ult = i === ls.length - 1 && e.ban.length; texto(c, "Regra", (des ? "" : "- ") + s, 0, topo - 92 - i * 28 - (ult ? 6 : 0), -4, 300, ult ? 40 : 24, 16, 5, { cor: des && i ? BRANCO : AMARELO, quebra: !!ult, min: 8 }); });
+        botaoUI(c, "Nao", "vermelho", L("Voltar", "Back"), -78, 40 - topo, -4, 144, 42, () => { j.fechar(); if (recusar) recusar(); }, { tam: 17 }); botaoUI(c, "Sim", "verde", sim, 78, 40 - topo, -4, 144, 42, () => { j.fechar(); entrar(); }, { tam: 19 }); return j;
+    }
+    function escolherModificador(amigo, aoEscolher, op = {}) {
+        const j = janela("TT2_Modificador", 356, 360, L("Modificadores", "Modifiers"), -330, null); j.escolha = true; j.voltar = () => { j.fechar(); if (op.voltar) op.voltar(); else escolherModo(amigo, aoEscolher); };
         botaoUI(j.c, "Fechar", "vermelho", null, 152, 159, -6, 32, 30, () => j.voltar(), { icone: "menu_button_cancel", is: 0.42 });
         let sel = null; const nomeT = texto(j.c, "Nome", " ", 0, -34, -4, 320, 28, 21, 5, { cor: AMARELO, min: 10 }), descT = texto(j.c, "Desc", L("Toque em um para ver o que ele faz", "Tap one to see what it does"), 0, -64, -4, 310, 34, 14, 5, { quebra: true, min: 8 });
-        const pronto = m => m.pronto, bot = botaoUI(j.c, "Escolher", "verde", L("Escolher", "Choose"), 0, -108, -4, 170, 38, () => { if (!sel || !pronto(sel)) return som("erro"); j.fechar(); aoEscolher({ modo: "fixo", m: sel }); }, { tam: 20 }); ligar(bot.go, false);
-        const gs = MODIF.map((m, i) => {
-            const x = (i < 5 ? -132 : -99) + 66 * (i % 5), y = 98 - 74 * Math.floor(i / 5), g = icone(j.c, m.tipo, x, y, -4, 64), base = g.method("get_transform").invoke().method("get_localScale").invoke().field("x").value;
+        const pronto = m => m.pronto, bot = botaoUI(j.c, "Escolher", "verde", L("Escolher", "Choose"), op.nenhum ? 80 : 0, -108, -4, op.nenhum ? 150 : 170, 38, () => { if (!sel || !pronto(sel)) return som("erro"); j.fechar(); aoEscolher(sel === ALEAT ? { modo: "roleta", m: ps[Math.floor(Math.random() * ps.length)] } : { modo: "fixo", m: sel }); }, { tam: 20 }); ligar(bot.go, false);
+        if (op.nenhum) botaoUI(j.c, "Nenhum", "roxo", L("Nenhum", "None"), -80, -108, -4, 150, 38, () => { j.fechar(); aoEscolher(null); }, { tam: 20 });
+        const ps = MODIF.filter(pronto), ALEAT = { tipo: null, pronto: ps.length > 1, nome: L("Aleatório", "Random"), desc: L("A roleta sorteia um modificador para a batalha", "The roulette picks a modifier for the battle") }, todosM = [ALEAT, ...MODIF], colM = 5;
+        const gs = todosM.map((m, i) => {
+            const lin = Math.floor(i / colM), nl = Math.min(colM, todosM.length - lin * colM), x = -33 * (nl - 1) + 66 * (i % colM), y = 98 - 74 * lin, g = icone(j.c, m.tipo, x, y, -4, 64), base = g.method("get_transform").invoke().method("get_localScale").invoke().field("x").value;
+            if (m === ALEAT) texto(j.c, "Sinal", "?", x, y, -8, 40, 40, 34, 5, { cor: AMARELO });
             if (!pronto(m)) for (const f of filhos(trans(g))) pega(goDe(f), C("tk2dSprite").type.object).method("set_color").invoke(cor(0.4, 0.4, 0.45));
-            area(vazio(j.c, "Toque", x, y, -5, 5), 64, 74, () => { som("clique"); sel = m; mudar(nomeT, m.nome); mudar(descT, m.desc + (pronto(m) ? "" : L(" (em breve)", " (soon)"))); ligar(bot.go, pronto(m)); for (const o of gs) escala(o.g, o.base * (o.g === g ? 1.18 : 0.92)); }); return { g, base };
+            const marcar = () => { sel = m; mudar(nomeT, m.nome); mudar(descT, m.desc + (pronto(m) ? "" : L(" (em breve)", " (soon)"))); ligar(bot.go, pronto(m)); for (const o of gs) escala(o.g, o.base * (o.g === g ? 1.18 : 0.92)); }; area(vazio(j.c, "Toque", x, y, -5, 5), 64, 74, () => { som("clique"); marcar(); }); return { g, base, m, marcar };
         });
+        if (op.atual) { const a = gs.find(o => o.m === (op.atual === "roleta" ? ALEAT : op.atual)); if (a) a.marcar(); }
     }
     // 2) quem foi convidado ve a regra na tela CONVITES do proprio jogo, dentro do convite
     const convites = T.memoria.convites = T.memoria.convites || {};   // quem convidou -> regra
@@ -1909,9 +2005,10 @@
             }
             if (!e) continue;
             const a = trans(goDe(tipoT)).method("get_localPosition").invoke(), b = trans(goDe(nomeT)).method("get_localPosition").invoke(), g = vazio(raizT, "TT2_Regra", 0, 0, 0, 5); const bk = trans(goDe(en.field("backingSprite").value)).method("get_localPosition").invoke();
-            if (e.modo !== "normal") texto(trans(g), "Nome", e.modo === "roleta" ? L("Roleta", "Roulette") : e.m.curto, -44, -13, a.field("z").value, 58, 13, 11, 5, { alinha: 513, cor: AMARELO, min: 5 });
+            if (e.modo !== "normal") texto(trans(g), "Nome", e.modo === "roleta" ? L("Aleatório", "Random") : e.m.curto, -44, -13, a.field("z").value, 58, 13, 11, 5, { alinha: 513, cor: AMARELO, min: 5 });
             T.memoria.medida = [a, b, bk, trans(goDe(en.field("acceptBtn").value)).method("get_localPosition").invoke()].map(v => ["x", "y", "z"].map(k => v.field(k).value.toFixed(1)).join(",")).join(" | ");
-            if (e.modo === "fixo") icone(trans(g), e.m.tipo, bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 2, 38);
+            if (e.modo === "pers") iconeModo(trans(g), e, bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 2, 38);
+            else if (e.modo === "fixo") icone(trans(g), e.m.tipo, bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 2, 38);
             else if (e.modo === "classico") iconeClassico(trans(g), bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 2, 38);
             else if (e.modo === "roleta") { icone(trans(g), null, bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 2, 38); texto(trans(g), "Q", "?", bk.field("x").value - 96, (a.field("y").value + b.field("y").value) / 2, a.field("z").value - 6, 30, 26, 22, 5, { cor: AMARELO }); }
         }
@@ -1989,7 +2086,15 @@
     const naSala = () => { try { return !!(foto && foto.method("get_InRoom", 0).invoke()); } catch (e) { return true; } };
     const uidChip = d => !d || d.isNull() ? 0 : d.field("_uid").value;
     const bancoItens = () => C("GameManager").method("get_instance").invoke().method("get_itemDatabase").invoke();
+    const CHIP_LIGADO = false;   // o Antiparalisador saiu: virou regra da partida personalizada. O numero guardado no save (TT2MOD_CHIPS) fica quieto, nao atrapalha o jogo
+    function tirarChipNovo() {
+        const l = bancoItens().field("_items").value; for (let i = l.method("get_Count").invoke() - 1; i >= 0; i--) { const d = l.method("get_Item", 1).invoke(i); if (T.vivo(d) && uidChip(d) === CHIP_NOVO) l.method("RemoveAt", 1).invoke(i); }
+        const j = jogador(); if (!j || j.isNull()) return; const b = bolsa(); if (b.isNull()) return; let n = 0;
+        for (let i = b.method("get_Count").invoke() - 1; i >= 0; i--) { const x = b.method("get_Item", 1).invoke(i); if (!x.isNull() && uidChip(x.field("item").value) === CHIP_NOVO) { b.method("RemoveAt", 1).invoke(i); n++; } }
+        for (const c of usaChip()) { c.field("_modChip").value = NADA; n++; } if (n) log("Antiparalisador tirado:", n);
+    }
     function chipNovo() {
+        if (!CHIP_LIGADO) { tirarChipNovo(); return null; }
         const itens = bancoItens().field("_items").value, l = lista(itens), ja = l.find(d => T.vivo(d) && uidChip(d) === CHIP_NOVO); if (ja) return ja;
         const base = l.find(d => T.vivo(d) && uidChip(d) === 64), vazio = l.find(d => T.vivo(d) && uidChip(d) === 31); if (!base || !vazio) { log("chip novo: base nao achada"); return null; }
         const c = guarda(C("UnityEngine.Object").method("Instantiate", 1).overload("UnityEngine.Object").invoke(base)), d = Obj(c.handle);
@@ -2021,14 +2126,14 @@
     // o bloqueio vale para os dois lados: se qualquer boneco vivo da partida tem o chip novo, nenhum Superparalisador dispara
     const vivoCh = c => c.method("get_isAlive").invoke();
     function chipNaPartida(bc) {
-        if (T.memoria.classico) return false;
+        if (semRegra(2)) return false;
         const meus = lista(bc.field("_playerParty").value), dele = lista(bc.field("_enemyParty").value), on = naSala(); if (on && !temMod()) return false;   // contra o jogo original o chip fica desligado
         if (meus.concat(on ? [] : dele).some(c => uidChip(c.field("_modChip").value) === CHIP_NOVO && vivoCh(c))) return true; if (!on) return false;
         const l = (lerProp(outroJogador(), "TT2C") || "").split(",").filter(x => x !== "" && x !== "-1").map(Number); return dele.some(c => l.includes(c.method("get_uid").invoke()) && vivoCh(c));   // na rede, o uid do boneco e o lugar dele no time do dono
     }
     T.gancho("CharacterModChipSlot", "HandleOnFirstActive", 1, { entra(a) {
         const s = Obj(a[0]); if (uidChip(s.field("_modChip").value) !== CHIP_STUN || !s.field("_character").value.handle.equals(a[1])) return;
-        if (chipNaPartida(s.field("_battleController").value)) { a[1] = NADA; log("Superparalisador bloqueado pelo chip novo"); } else log("Superparalisador disparou");
+        if (semRegra(16) || semRegra(32) || chipNaPartida(s.field("_battleController").value)) { a[1] = NADA; log("Superparalisador bloqueado pelo chip novo"); } else log("Superparalisador disparou");
     } });
     // O chip novo NUNCA e gravado no save: o jogo carrega o save antes do mod, nao acha o item e deixa um item vazio na mochila, que derruba o salvamento.
     // Na hora de salvar ele sai da mochila e do boneco e volta logo depois; o save guarda so o numero do boneco que usa (TT2MOD_CHIP_DONO).
@@ -2037,7 +2142,7 @@
     const usaChip = () => lista(jogador().method("get_characters").invoke()).filter(c => uidChip(c.field("_modChip").value) === CHIP_NOVO);
     let guardado = null;
     function esconderChip() {
-        if (guardado) return; const b = bolsa(); if (b.isNull()) return; tirarVazios(); guardado = { itens: [], quem: usaChip() };
+        if (guardado) return; const b = bolsa(); if (b.isNull()) return; tirarVazios(); if (!CHIP_LIGADO) return; guardado = { itens: [], quem: usaChip() };
         for (let i = b.method("get_Count").invoke() - 1; i >= 0; i--) { const x = b.method("get_Item", 1).invoke(i); if (uidChip(x.field("item").value) === CHIP_NOVO) { guardado.itens.push(guarda2(x)); b.method("RemoveAt", 1).invoke(i); } }
         SU().method("SetString", 3).invoke(S(CHIPS_SAVE), S(`${guardado.itens.length};${guardado.quem.map(c => c.method("get_uid").invoke()).join(",")}`), false);
         for (const c of guardado.quem) c.field("_modChip").value = NADA;
@@ -2102,9 +2207,9 @@
     //  ONLINE ENTRE QUEM TEM O MOD: a regra vai no fim do nome da sala do convite (o jogo original so repassa o nome)
     //  e cada jogador se identifica por uma propriedade sua (TT2M = versao do combinado, TT2C = lugar do boneco com o chip novo)
     // =====================================================================================================
-    const COMBINADO = "1", ETIQUETA = /~TT2M(\d)([frc])(\d)$/;
-    const lerRegra = n => { const x = ETIQUETA.exec(n || ""); if (!x || x[1] !== COMBINADO) return null; if (x[2] === "c") return { modo: "classico", m: CLASSICO }; const m = MODIF.find(k => k.tipo === Number(x[3])); return m ? { modo: x[2] === "f" ? "fixo" : "roleta", m } : null; };
-    const etiqueta = e => e && e.m && e.modo !== "normal" ? `~TT2M${COMBINADO}${e.modo === "fixo" ? "f" : e.modo === "classico" ? "c" : "r"}${e.modo === "classico" ? 0 : e.m.tipo}` : "";
+    const COMBINADO = "1", ETIQUETA = /~TT2M(\d)(?:([frc])(\d)|p([\drn])([0-9a-f]{2})([\d.]*))$/;
+    const lerRegra = n => { const x = ETIQUETA.exec(n || ""); if (!x || x[1] !== COMBINADO) return null; if (x[4]) { const bs = x[4] === "n" ? null : x[4] === "r" ? "roleta" : MODIF.find(k => k.tipo === Number(x[4])); return bs === undefined ? null : persona(bs, parseInt(x[5], 16), x[6].split(".").filter(Boolean).map(Number)); } if (x[2] === "c") return { modo: "classico", m: CLASSICO }; const m = MODIF.find(k => k.tipo === Number(x[3])); return m ? { modo: x[2] === "f" ? "fixo" : "roleta", m } : null; };
+    const etiqueta = e => e && e.modo === "pers" ? `~TT2M${COMBINADO}p${!e.base ? "n" : e.base === "roleta" ? "r" : e.base.tipo}${e.f.toString(16).padStart(2, "0")}${e.ban.join(".")}` : e && e.m && e.modo !== "normal" ? `~TT2M${COMBINADO}${e.modo === "fixo" ? "f" : e.modo === "classico" ? "c" : "r"}${e.modo === "classico" ? 0 : e.m.tipo}` : "";
     const txt = o => !o || o.isNull() ? null : new Il2Cpp.String(o.handle).content;
     const tabela = o => { const h = breve(foto.method("SetPlayerCustomProperties", 1).parameters[0].type.class.alloc()); h.method(".ctor", 0).invoke(); for (const k in o) h.method("set_Item", 2).invoke(S(k), S(o[k])); return h; };
     const lerProp = (dono, k) => { try { const h = dono.method("get_CustomProperties").invoke(); if (h.isNull()) return null; return txt(h.method("get_Item", 1).invoke(S(k))); } catch (e) { return null; } };
@@ -2112,7 +2217,7 @@
     const outroJogador = () => { try { const l = foto.method("get_PlayerListOthers", 0).invoke(); return l.isNull() || l.length < 1 ? null : l.get(0); } catch (e) { return null; } };
     function temMod() { const o = outroJogador(); return !!o && lerProp(o, "TT2M") === COMBINADO; }
     function marcarMod() {
-        try { const p = lista(jogador().method("get_activeParty").invoke()), i = p.map((c, k) => uidChip(c.field("_modChip").value) === CHIP_NOVO ? k : -1).filter(k => k >= 0).join(",") || "-1"; foto.method("SetPlayerCustomProperties", 1).invoke(tabela({ TT2M: COMBINADO, TT2K: "2", TT2C: String(i), TT2I: txt(jogador().method("get_pvpData").invoke().field("playerID").value) || "" })); } catch (e) { log("marcar mod", e); }
+        try { const p = lista(jogador().method("get_activeParty").invoke()), i = p.map((c, k) => uidChip(c.field("_modChip").value) === CHIP_NOVO ? k : -1).filter(k => k >= 0).join(",") || "-1"; foto.method("SetPlayerCustomProperties", 1).invoke(tabela({ TT2M: COMBINADO, TT2K: "3", TT2C: String(i), TT2I: txt(jogador().method("get_pvpData").invoke().field("playerID").value) || "" })); } catch (e) { log("marcar mod", e); }
     }
     for (const [m, n] of [["JoinRoom", 1], ["SearchForMatch", 1], ["CreateRoomForMatchmaking", 0], ["OnJoinedRoom", 0]]) T.gancho("TT2NetManager", m, n, { entra() { marcarMod(); } });
     const comEtiqueta = (id, nomeSala) => { const c = T.memoria.convidando, s = txt(Obj(nomeSala)); if (!c || !s || ETIQUETA.test(s) || txt(Obj(id)) !== c.id) return null; return S(s + etiqueta(c.e)).handle; };
@@ -2125,15 +2230,15 @@
     const conviteDe = id => { const p = dadosPvp(); if (!p.method("HasBattleRequest", 1).invoke(S(id))) return null; const b = p.method("GetBattleRequest", 1).invoke(S(id)); return b.isNull() ? null : b; };
     const recusarConvite = id => { if (conviteDe(id)) dadosPvp().method("DeclineBattleRequest", 1).invoke(S(id)); };
     // mesmo tipo de batalha? (na roleta o sorteado de cada um nao conta)
-    const mesmaRegra = (a, b) => a.modo === b.modo && (a.modo !== "fixo" || a.m.tipo === b.m.tipo);
+    const mesmaRegra = (a, b) => a.modo === b.modo && (a.modo !== "fixo" || a.m.tipo === b.m.tipo) && (a.modo !== "pers" || etiqueta(a) === etiqueta(b));
     // "Fulano ja te convidou": mostra o tipo de batalha dele e deixa aceitar ou recusar. Fecha sozinha se o convite sumir
     function jaConvidou(quem, id, e, aceitar, recusar, valendo) {
         for (const x of janelas.filter(x => x.jaConvidou)) x.fechar();
         const j = janela("TT2_JaConvidou", 330, 300, L("Convite recebido", "Invite received"), -330, null); j.jaConvidou = true; j.voltar = () => j.fechar();
         botaoUI(j.c, "Fechar", "vermelho", null, 140, 129, -6, 32, 30, () => j.fechar(), { icone: "menu_button_cancel", is: 0.42 });
         texto(j.c, "Quem", quem + L(" já te convidou para:", " already invited you to:"), 0, 90, -3, 300, 28, 20, 5, { min: 10 });
-        if (e.modo === "classico") iconeClassico(j.c, 0, 36, -4, 66); else if (e.modo !== "normal") icone(j.c, e.modo === "fixo" ? e.m.tipo : null, 0, 36, -4, 66); if (e.modo === "roleta") texto(j.c, "Q", "?", 0, 36, -8, 40, 40, 36, 5, { cor: AMARELO });
-        texto(j.c, "Nome", nomeModo(e), 0, e.modo === "normal" ? 36 : -16, -4, 300, 30, 22, 5, { cor: AMARELO, min: 10 }); texto(j.c, "Desc", descModo(e), 0, e.modo === "normal" ? 2 : -48, -4, 296, 36, 14, 5, { quebra: true, min: 8 });
+        if (e.modo === "pers") iconeModo(j.c, e, 0, 46, -4, 50); else if (e.modo === "classico") iconeClassico(j.c, 0, 36, -4, 66); else if (e.modo !== "normal") icone(j.c, e.modo === "fixo" ? e.m.tipo : null, 0, 36, -4, 66); if (e.modo === "roleta") texto(j.c, "Q", "?", 0, 36, -8, 40, 40, 36, 5, { cor: AMARELO });
+        texto(j.c, "Nome", nomeModo(e), 0, e.modo === "normal" ? 36 : e.modo === "pers" ? 8 : -16, -4, 300, 30, 22, 5, { cor: AMARELO, min: 10 }); texto(j.c, "Desc", descModo(e), 0, e.modo === "normal" ? 2 : e.modo === "pers" ? -42 : -48, -4, 296, e.modo === "pers" ? 72 : 36, 14, 5, { quebra: true, min: 8 });
         const sumiu = () => !conviteDe(id) || valendo && !valendo();
         botaoUI(j.c, "Recusar", "vermelho", L("Recusar", "Decline"), -78, -108, -4, 146, 42, () => { j.fechar(); if (!sumiu()) recusar(); }, { tam: 19 });
         botaoUI(j.c, "Aceitar", "verde", L("Aceitar", "Accept"), 78, -108, -4, 146, 42, () => { j.fechar(); if (!sumiu()) aceitar(); }, { tam: 19 });
@@ -2170,16 +2275,22 @@
       } catch (e) { log("convites cruzados", e); m.invokeRaw(eu, br); } }, "void", ["pointer", "pointer", "pointer"]);
       Interceptor.replace(m.virtualAddress, cb); trocadas.push([m.virtualAddress, cb]); }
     // chegou na tela antes da batalha com os dois na sala: liga a regra nos dois celulares, ou em nenhum
-    const avisoSala = s => setTimeout(() => nativo(() => { try { const go = goDe(texto(C("GUICamera").method("get_instance").invoke().method("get_anchorMiddleCenter").invoke(), "TT2_AvisoSala", s, 0, -150, -480, 330, 46, 19, 5, { cor: AMARELO, quebra: true })), fim = Date.now() + 6000; animar("avisosala", () => { if (!T.vivo(go)) return false; if (Date.now() < fim) return true; destruir(go); return false; }); } catch (e) { log("aviso sala", e); } }), 2500);
+    const avisoSala = (s, alt = 46, dura = 6000) => setTimeout(() => nativo(() => { try { const go = goDe(texto(C("GUICamera").method("get_instance").invoke().method("get_anchorMiddleCenter").invoke(), "TT2_AvisoSala", s, 0, -150, -480, 330, alt, 19, 5, { cor: AMARELO, quebra: true })), fim = Date.now() + dura; animar("avisosala", () => { if (!T.vivo(go)) return false; if (Date.now() < fim) return true; destruir(go); return false; }); } catch (e) { log("aviso sala", e); } }), 2500);
+    // roleta dentro da personalizada: quem criou sorteia; os dois usam a mesma semente (o nome da sala) para ninguem ficar preso se a resposta nao chegar
+    const novaRegraBase = () => { const ps = MODIF.filter(m => m.pronto), n = txt(sala().method("get_Name").invoke()) || "x"; let h = 7; for (const c of n) h = h * 31 + c.charCodeAt(0) >>> 0; return { modo: "roleta", m: ps[h % ps.length] }; };
     function prepararOnline() {
-        limparRegra(); desligarClassico(); const r = sala(), e = r ? lerRegra(txt(r.method("get_Name").invoke())) || lerRegra(lerProp(r, "TT2E")) : null; log("sala: regra", e ? e.modo + " " + e.m.nome : "nenhuma", "| adversario com mod:", temMod());
+        try { soltarMortos(); } catch (x) { log("soltar", x); } limparRegra(); desligarClassico(); const r = sala(); let e = r ? lerRegra(txt(r.method("get_Name").invoke())) || lerRegra(lerProp(r, "TT2E")) : null; log("sala: regra", e ? e.modo + " " + e.m.nome : "nenhuma", "| adversario com mod:", temMod());
         // os dois convidaram ao mesmo tempo: o jogo larga a minha sala e entra na do outro, com a regra dele. Avisa, senao parece defeito
         const minha = T.memoria.minhaSala; T.memoria.minhaSala = null;
         if (r && minha && Date.now() - minha.t < 180000 && !foto.method("get_IsMasterClient", 0).invoke() && etiqueta(minha.e) !== etiqueta(e)) { const o = outroJogador(), q = (o && txt(o.method("get_NickName").invoke())) || L("seu amigo", "your friend"); log("convites cruzados: valeu o do outro"); avisoSala(L("Vocês dois convidaram. Valeu o convite de ", "You both invited. Using the invite from ") + q + ": " + nomeModo(e || { modo: "normal" }) + "."); }
         if (!e) return;
         const o = outroJogador(), quem = (o && txt(o.method("get_NickName").invoke())) || L("Seu amigo", "Your friend");
         if (!temMod()) return avisoSala(L("Seu amigo está sem o nosso apk ou com versão antiga: batalha normal.", "Your friend doesn't have our app or has an old version: normal battle."));
-        if (e.modo === "classico") { if (Number(lerProp(o, "TT2K") || 0) < 2) return avisoSala(L("O mod de ", "The mod of ") + quem + L(" está desatualizado: batalha normal.", " is outdated: normal battle.")); ligarClassico(); return avisoSala(L("Modo clássico: sem chips, habilidades douradas e acessórios.", "Classic mode: no chips, golden abilities or accessories.")); }
+        if (e.modo === "classico") { if (Number(lerProp(o, "TT2K") || 0) < 2) return avisoSala(L("O mod de ", "The mod of ") + quem + L(" está desatualizado: batalha normal.", " is outdated: normal battle.")); ligarClassico(); return avisoSala(L("Modo Raiz: sem chips, habilidades douradas e acessórios.", "Classic mode: no chips, golden abilities or accessories.")); }
+        if (e.modo === "pers") {
+            if (Number(lerProp(o, "TT2K") || 0) < 3) return avisoSala(L("O mod de ", "The mod of ") + quem + L(" está desatualizado: batalha normal.", " is outdated: normal battle."));
+            ligarClassico(e.f); T.memoria.classico.ban = e.ban; avisoSala(L("Partida personalizada: ", "Custom match: ") + e.m.desc, 90, 10000); if (!e.base) return; e = e.base === "roleta" ? novaRegraBase(e) : { modo: "fixo", m: e.base };
+        }
         const convidado = !foto.method("get_IsMasterClient", 0).invoke();
         prepararRegra(e, { convidado, quem, aoParar: m => { try { const s = sala(); if (s) s.method("SetCustomProperties", 3).invoke(tabela({ TT2R: String(m.tipo) }), NADA, NADA); } catch (x) { log("mandar resultado", x); } } });
         if (e.modo !== "roleta") return; const g = T.memoria.regra; let ini = 0;
@@ -2346,10 +2457,24 @@
     //  SALAS DO MOD: lista de salas abertas e sala com codigo. Tudo no servidor de BATALHA; nao gasta vaga do servidor de amigos
     // =====================================================================================================
     // Nome da sala: "TT2S-1234". A regra vai na propriedade TT2E; o jogo original nao ve estas salas (ficam no saguao "TT2MOD").
-    const SALA = /^TT2S-(\d{4})$/, REGIOES = ["sa", "us", "eu", "asia", "jp", "au", "usw", "cae", "in", "kr"];   // codigo de 5 numeros: o primeiro diz a regiao
+    const SALA = /^TT2(?:S-\d{4}|A-[0-9A-Z]{4})$/, REGIOES = ["sa", "us", "eu", "asia", "jp", "au", "usw", "cae", "in", "kr"];   // codigo de 5 numeros: o primeiro diz a regiao
     const NOMES_REG = [["", "Automática", "Automatic"], ["sa", "América do Sul", "South America"], ["us", "Estados Unidos", "United States"], ["eu", "Europa", "Europe"], ["asia", "Ásia", "Asia"]];
     const nomeReg = r => { const x = NOMES_REG.find(n => n[0] === r); return x ? L(x[1], x[2]) : String(r).toUpperCase(); };
-    const regEscolhida = () => (NOMES_REG[PP.method("GetInt", 2).invoke(S("TT2MOD_REGIAO"), 0)] || NOMES_REG[0])[0];
+    // "Automatica" era o jogo medindo a rede: um celular caia na America do Sul e o emulador ao lado na Europa, e um nao via a sala do outro. Agora sai do idioma e do fuso, igual para todo mundo do mesmo lugar
+    let regAuto = null;
+    function regiaoAuto() {
+        if (regAuto) return regAuto; if (L(1, 0)) return regAuto = "sa"; let h = 0;
+        try { const D = Il2Cpp.corlib.class("System.DateTime"), hs = m => Number(D.method(m, 0).invoke().method("get_Ticks").invoke()) / 36e9; h = Math.round(hs("get_Now") - hs("get_UtcNow")); } catch (e) { log("fuso", e); }
+        return regAuto = h === -3 ? "sa" : h < -3 ? "us" : h >= 5 ? "asia" : "eu";
+    }
+    const regIndice = () => { const i = PP.method("GetInt", 2).invoke(S("TT2MOD_REGIAO"), 0); return NOMES_REG[i] ? i : 0; }, regEscolhida = () => NOMES_REG[regIndice()][0] || regiaoAuto();
+    // amigos: a lista fica no save, nao precisa do servidor de amigos. A sala leva so um resumo do codigo de quem criou
+    const resumoCod = c => { let h = 5381; for (const x of String(c || "")) h = (h * 33 ^ x.charCodeAt(0)) >>> 0; return h.toString(36); };
+    const resumosAmigos = () => new Set(lista(jogador().method("get_pvpData").invoke().field("friends").value).map(f => resumoCod(txt(f.field("playerID").value))));
+    // sala "so amigos": o codigo dela e o comeco do codigo de amizade de quem criou (sempre o mesmo); TT2H leva o resumo dos amigos dele, assim cada celular sabe sozinho se pode entrar
+    const codLimpo = c => String(c || "").toUpperCase().replace(/[^0-9A-Z]/g, ""), comeco = c => codLimpo(c).slice(0, 4), meuCodAmizade = () => txt(jogador().method("get_pvpData").invoke().field("playerID").value) || "";
+    const curto = c => resumoCod(c).slice(-4), curtosAmigos = () => lista(jogador().method("get_pvpData").invoke().field("friends").value).map(f => curto(txt(f.field("playerID").value))).slice(0, 100).join(",");
+    const amigoDoCodigo = c => { const p = codLimpo(c).slice(0, 4); return p.length < 4 ? null : lista(jogador().method("get_pvpData").invoke().field("friends").value).find(f => comeco(txt(f.field("playerID").value)) === p) || null; };
     const rede2 = () => C("TT2NetManager").method("get_Instance").invoke(), dorme = ms => new Promise(r => setTimeout(r, ms));
     const naTela = f => new Promise((ok, no) => nativo(() => { try { ok(f()); } catch (e) { no(e); } }));
     const estadoRede = () => { const m = rede2(); const st = String(foto.method("get_NetworkClientState", 0).invoke()); return { st, con: !!foto.method("get_IsConnected").invoke(), pronto: !!foto.method("get_IsConnectedAndReady").invoke(), sala: naSala(), lobby: !!foto.method("get_InLobby").invoke(), reg: (txt(m.method("get_CurrentRegion").invoke()) || "").split("/")[0] }; };
@@ -2366,7 +2491,7 @@
             if (ag - pediu > 3000) {
                 if (s.sala) { pediu = ag; await naTela(() => rede2().method("LeaveRoom").invoke()); }
                 else if (s.pronto && reg && s.reg !== reg) { pediu = ag; await naTela(() => rede2().method("Disconnect").invoke()); }
-                else if (!s.con) { pediu = ag; await naTela(() => { const d = dados(); foto.method("set_NickName", 1).invoke(d.method("get_PlayerName").invoke()); rede2().method("Connect", 2).invoke(d.field("playerID").value, S(reg || "")); }); }
+                else if (!s.con) { pediu = ag; await naTela(() => { const d = dados(); foto.method("set_NickName", 1).invoke(d.method("get_PlayerName").invoke()); const id = txt(C("Photon.Pun.PhotonNetwork").field("NetworkingClient").value.method("get_AppId").invoke()); rede2().method("Connect", 2).invoke(d.field("playerID").value, S(id ? reg || "" : "")); }); }   // a primeira conexao depois de abrir o jogo tem de ser "" (e ela que carrega o codigo do servidor); depois troca de regiao
             }
             await dorme(300);
         }
@@ -2380,7 +2505,7 @@
     T.gancho("TT2NetManager", "OnRoomListUpdate", 1, { entra(a) {
         for (const r of lista(Obj(a[1]))) { const n = txt(r.method("get_Name").invoke()); if (!SALA.test(n || "")) continue;
             if (r.field("RemovedFromList").value || !r.method("get_IsOpen").invoke() || r.method("get_PlayerCount").invoke() > 1) { salas.delete(n); continue; }
-            const p = k => lerProp(r, k) || ""; salas.set(n, { n, nome: p("TT2N") || "?", foto: p("TT2P"), nivel: p("TT2L"), rating: p("TT2R0"), vale: p("TT2G") === "1", e: lerRegra(p("TT2E")) || { modo: "normal" } }); }
+            const p = k => lerProp(r, k) || "", meAceita = p("TT2H").split(",").includes(curto(meuCodAmizade())), am = resumosAmigos().has(p("TT2F")) || meAceita; if (/^TT2A/.test(n) && !meAceita) continue; salas.set(n, { n, amigo: am, soAmigos: /^TT2A/.test(n), nome: p("TT2N") || "?", foto: p("TT2P"), nivel: p("TT2L"), rating: p("TT2R0"), vale: p("TT2G") === "1", e: lerRegra(p("TT2E")) || { modo: "normal" } }); }
         if (ts) { ts.chegou = Date.now(); nativo(pintarSalas); }
     } });
     // o jogo monta a sala como a de amigo; aqui ela ganha a regra, os dados da lista e o saguao do mod
@@ -2390,6 +2515,8 @@
         o.field("CustomRoomPropertiesForLobby").value = v; o.method("set_IsVisible", 1).invoke(n.aberta); a[2] = saguao().handle; a[3] = NADA;   // a[3]: vaga reservada para um amigo
     } });
     // o jogo decide se vale rating pela sala ser visivel ou nao. Nas do mod quem decide e quem criou (TT2G); comecou, fecha para mais ninguem entrar
+    // partida anterior que acabou fora do normal (queda, saida, resgate da caveira) deixava "isMatchReady" ligado, e a seguinte ficava presa: so o fim normal da batalha limpa. Limpa sempre antes de comecar
+    T.gancho("LegionOfDoomController", "BeginBattle", 1, { entra() { try { const m = C("TT2NetMatch").method("get_Instance").invoke(); if (T.vivo(m)) { if (m.field("isMatchReady").value) log("estado da partida anterior limpo"); m.method("ResetMatch", 0).invoke(); } } catch (e) { log("limpar partida", e); } } });
     T.gancho("LegionOfDoomController", "BeginBattle", 1, { entra() { this.r = salaDoMod(); if (this.r) { const v = lerProp(this.r, "TT2G") === "1"; this.r.handle.add(0x39).writeU8(v ? 1 : 0); log("sala do mod: vale rating", v); } }, sai() { if (!this.r || !foto.method("get_IsMasterClient", 0).invoke()) return; const r = this.r; r.handle.add(0x39).writeU8(1); r.method("set_IsVisible", 1).invoke(false); r.method("set_IsOpen", 1).invoke(false); } });
     T.gancho("LoadingScreenCover", "LoadScene", 5, { entra() { if (ts) { ts.foi = true; nativo(() => { if (ts) ts.j.fechar(); }); } } });
 
@@ -2416,19 +2543,19 @@
         botaoUI(c, "Relatorio", "roxo", L("Enviar relatório do teste", "Send test report"), 0, -238, -4, 230, 30, enviarRelatorio, { tam: 15 });
         if (recado) w.recado = { s: recado, ate: Date.now() + 5000 }; pintarSalas(); animar("salas", rolarSalas); atualizarSalas();
     }
-    const nomeFiltro = f => f === 0 ? L("Todos", "All") : f === -1 ? "Normal" : f === 99 ? L("Aleatório", "Random") : f === 98 ? CLASSICO.nome : MODIF.find(m => m.tipo === f - 1).nome;
+    const nomeFiltro = f => f === 0 ? L("Todos", "All") : f === -1 ? "Normal" : f === 99 ? L("Aleatório", "Random") : f === 98 ? CLASSICO.nome : f === 97 ? L("Personalizada", "Custom") : MODIF.find(m => m.tipo === f - 1).nome;
     function fecharFiltro() { if (ts && ts.drop) { const d = ts.drop; ts.drop = null; ligar(d, false); destruir(d); } }
     function abrirFiltro() {   // lista com todos os modos: toca uma vez e escolhe
-        if (ts.drop) return fecharFiltro(); const fs = [0, -1, 99, 98, ...MODIF.filter(m => m.pronto).map(m => m.tipo + 1)], n = Math.ceil(fs.length / 2), alt = n * 36 + 14, topo = 150;
+        if (ts.drop) return fecharFiltro(); const fs = [0, -1, 99, 98, 97, ...MODIF.filter(m => m.pronto).map(m => m.tipo + 1)], n = Math.ceil(fs.length / 2), alt = n * 36 + 14, topo = 150;
         const g = ts.drop = vazio(ts.j.c, "ListaModos", 0, 0, -30, 5), t = trans(g), fora = vazio(t, "Fora", 0, 0, 1, 5); ligar(fora, false); area(fora, 1400, 1400, fecharFiltro, true); ligar(fora, true);
         sprite(t, "Escuro", "color_white", 0, topo - alt / 2, -1, 334, alt, 5, [0.2, 0.2, 0.2, 0.2], [0.03, 0.09, 0.07, 1]); sprite(t, "Fundo", "multiplayermenu_friendslist_backing", 0, topo - alt / 2, -2, 340, alt + 4, 5, [0.05, 0.18, 0.05, 0.18]);
-        fs.forEach((f, i) => { const q = [...salas.values()].filter(s => passaModo(s, f)).length, x = i % 2 ? 83 : -83, y = topo - 25 - Math.floor(i / 2) * 36, ic = f > 0 && f < 90, b = botaoUI(t, "Modo", f === ts.filtro ? "amarelo" : f === 98 ? "rosa" : "verde", nomeFiltro(f) + (q ? " (" + q + ")" : ""), x, y, -4, 160, 32, () => { ts.filtro = f; ts.topo = 0; fecharFiltro(); pintarSalas(); }, { tam: 14, min: 7, dx: ic ? 12 : 0 }); if (ic) icone(trans(b.go), f - 1, -64, 0, -3, 24); });
+        fs.forEach((f, i) => { const q = [...salas.values()].filter(s => passaModo(s, f)).length, x = i % 2 ? 83 : -83, y = topo - 25 - Math.floor(i / 2) * 36, ic = f > 0 && f < 90, b = botaoUI(t, "Modo", f === ts.filtro ? "amarelo" : f === 98 ? "rosa" : f === 97 ? "azul" : "verde", nomeFiltro(f) + (q ? " (" + q + ")" : ""), x, y, -4, 160, 32, () => { ts.filtro = f; ts.topo = 0; fecharFiltro(); pintarSalas(); }, { tam: 14, min: 7, dx: ic ? 12 : 0 }); if (ic) icone(trans(b.go), f - 1, -64, 0, -3, 24); });
     }
     function atualizarSalas() {
         if (!ts || !ts.lista) return; const vez = ++vezSala; ts.pediu = Date.now(); ts.chegou = 0; dizer(L("Procurando salas...", "Looking for rooms...")); salas.clear(); pintarSalas();
         abrirLista(vez).then(async () => { for (let i = 0; i < 25 && vez === vezSala && ts && !ts.chegou; i++) await dorme(200); nativo(() => { if (ts && ts.lista && vez === vezSala) { ts.chegou = ts.chegou || Date.now(); pintarSalas(); } }); }).catch(e => erroSala(e, "lista"));
     }
-    const passaFiltro = s => passaModo(s, ts.filtro), passaModo = (s, f) => { return f === 0 || (f === -1 ? s.e.modo === "normal" : f === 99 ? s.e.modo === "roleta" : f === 98 ? s.e.modo === "classico" : s.e.modo === "fixo" && s.e.m.tipo === f - 1); };
+    const passaFiltro = s => passaModo(s, ts.filtro), passaModo = (s, f) => { return f === 0 || (f === -1 ? s.e.modo === "normal" : f === 99 ? s.e.modo === "roleta" : f === 98 ? s.e.modo === "classico" : f === 97 ? s.e.modo === "pers" : s.e.modo === "fixo" && s.e.m.tipo === f - 1); };
     const SL = 4, SALT = 72;
     function retrato(pai, nomeFoto, x, y, z, tam) {
         try { const lod = achar("LegionOfDoomController")[0], col = lod.field("rankUpBar").value.field("portrait").value.method("get_Collection").invoke(); if (!nomeFoto || col.method("GetSpriteIdByName", 2).invoke(S(nomeFoto), -1) < 0) return;
@@ -2436,15 +2563,17 @@
             const t = sp.method("GetUntrimmedBounds").invoke().method("get_size").invoke(), m = Math.max(t.field("x").value, t.field("y").value); if (m > 0) escala(go, tam / m); } catch (e) { log("foto da sala", e); }
     }
     function pintarSalas() {
-        if (!ts || !ts.lista) return; if (T.vivo(ts.linhas)) { ligar(ts.linhas, false); destruir(ts.linhas); } const todas = [...salas.values()], vs = todas.filter(passaFiltro), max = Math.max(0, vs.length - SL); ts.topo = Math.max(0, Math.min(max, ts.topo));
+        if (!ts || !ts.lista) return; if (T.vivo(ts.linhas)) { ligar(ts.linhas, false); destruir(ts.linhas); } const todas = [...salas.values()].sort((a, b) => (b.amigo ? 1 : 0) - (a.amigo ? 1 : 0)), vs = todas.filter(passaFiltro), max = Math.max(0, vs.length - SL); ts.topo = Math.max(0, Math.min(max, ts.topo));
         const g = ts.linhas = vazio(ts.j.c, "Linhas", 0, 0, -2, 5), t = trans(g), f = ts.filtro; mudar(ts.tFiltro, L("Modo: ", "Mode: ") + nomeFiltro(f));
         mudar(ts.vazia, vs.length || !ts.chegou ? " " : todas.length ? L("Nenhuma sala desse modo agora.", "No rooms for this mode right now.") : L("Nenhuma sala aberta agora.\nCrie a sua e espere alguém entrar!", "No open rooms right now.\nCreate yours and wait for someone to join!"));
         if (ts.chegou && !ts.ocupado) dizer(vs.length === 1 ? L("1 sala aberta", "1 open room") : vs.length + L(" salas abertas", " open rooms"), AMARELO);
         vs.slice(ts.topo, ts.topo + SL).forEach((s, i) => {
             const y = 112 - i * SALT, l = vazio(t, "Sala", -4, y, 0, 5), lt = trans(l); sprite(lt, "Fundo", "multiplayermenu_friendslist_backing", 0, 0, 0, 324, SALT - 5, 5, [0.05, 0.18, 0.05, 0.18]); retrato(lt, s.foto, -132, 0, -2, 50);
-            texto(lt, "Nome", s.nome, -24, 20, -2, 152, 22, 17, 5, { alinha: 513, min: 8 }); texto(lt, "Dados", L("Nível ", "Level ") + s.nivel + L(", rating ", ", rating ") + s.rating + (s.vale ? L(" - VALENDO", " - RANKED") : ""), -24, 1, -2, 152, 17, 12, 5, { alinha: 513, min: 7, cor: [0.85, 0.88, 1] });
-            if (s.e.modo === "fixo") icone(lt, s.e.m.tipo, -91, -18, -3, 20); texto(lt, "Modo", s.e.modo === "normal" ? "Normal" : s.e.modo === "roleta" ? L("Aleatório", "Random") : s.e.m.nome, s.e.modo === "fixo" ? -12 : -24, -18, -2, s.e.modo === "fixo" ? 130 : 152, 18, 13, 5, { alinha: 513, min: 7, cor: AMARELO });
-            botaoUI(lt, "Entrar", "verde", L("Entrar", "Join"), 112, 0, -3, 84, 38, () => { if (ts && !ts.arrastando && !ts.ocupado) entrarNaSala(s.n, regEscolhida()); }, { tam: 18 });
+            texto(lt, "Nome", s.nome, -24, 20, -2, 152, 22, 17, 5, { alinha: 513, min: 8, cor: s.amigo ? VERDE : BRANCO }); texto(lt, "Dados", L("Nível ", "Level ") + s.nivel + L(", rating ", ", rating ") + s.rating + (s.vale ? L(" - VALENDO", " - RANKED") : s.soAmigos ? L(" - só amigos", " - friends only") : s.amigo ? L(" - amigo", " - friend") : ""), -24, 1, -2, 152, 17, 12, 5, { alinha: 513, min: 7, cor: [0.85, 0.88, 1] });
+            const comIc = s.e.modo === "fixo" || s.e.modo === "pers"; if (comIc) iconeModo(lt, s.e, -91, -18, -3, 20); texto(lt, "Modo", s.e.modo === "normal" ? "Normal" : s.e.modo === "roleta" ? L("Aleatório", "Random") : s.e.m.nome, comIc ? -12 : -24, -18, -2, comIc ? 130 : 152, 18, 13, 5, { alinha: 513, min: 7, cor: AMARELO });
+            botaoUI(lt, "Entrar", "verde", L("Entrar", "Join"), 112, 0, -3, 84, 38, () => { if (!ts || ts.arrastando || ts.ocupado) return; entrarNaSala(s.n, regEscolhida()); }, { tam: 18 });
+            if (s.e.modo !== "normal") { const tq = vazio(lt, "VerRegras", -46, 0, -2, 5); ligar(tq, false); area(tq, 226, SALT - 6, () => {   // tocar na caixinha mostra o que vale na sala
+                if (!ts || ts.arrastando || ts.ocupado || ts.drop) return; som("clique"); verRegras(s.nome, s.e, L("Entrar", "Join"), () => { if (ts && ts.lista && !ts.ocupado) entrarNaSala(s.n, regEscolhida()); }); }, true); ligar(tq, true); texto(lt, "Info", "?", 62, -18, -2, 20, 20, 17, 5, { cor: COR_LEGIAO.verde }); }
         });
         if (max) { const alt = SL * SALT - 6, tam = Math.max(30, alt * SL / vs.length), y0 = 112 + SALT / 2 - 3; sprite(t, "Trilho", "color_white", 167, y0 - alt / 2, 0, 4, alt, 5, [0.2, 0.2, 0.2, 0.2], [0, 0, 0, 0.45]); sprite(t, "Barra", "color_white", 167, y0 - tam / 2 - (alt - tam) * ts.topo / max, -1, 4, tam, 5, [0.2, 0.2, 0.2, 0.2], AMARELO); }
     }
@@ -2455,19 +2584,20 @@
         const d = y - ts.dedo.y; if (Math.abs(d) > 12) ts.arrastando = true; if (ts.arrastando) { const v = Math.max(0, Math.min(Math.max(0, [...salas.values()].filter(passaFiltro).length - SL), ts.dedo.topo + Math.round(d / (SALT * 0.8)))); if (v !== ts.topo) { ts.topo = v; pintarSalas(); } } return true;
     }
     function escolherRegiao() {
-        const w = janelaSalas("TT2_Regiao", 340, L("Região", "Region")), c = w.j.c, at = regEscolhida(); w.j.voltar = abrirSalas;
+        const w = janelaSalas("TT2_Regiao", 340, L("Região", "Region")), c = w.j.c, at = NOMES_REG[regIndice()][0]; w.j.voltar = abrirSalas;
         texto(c, "Dica", L("Você só vê as salas da sua região. Quanto mais longe, mais atraso na batalha.", "You only see rooms in your region. The farther away, the more lag."), 0, 112, -4, 310, 34, 13, 5, { quebra: true, min: 8 });
-        NOMES_REG.forEach((r, i) => botaoUI(c, "Reg", r[0] === at ? "verde" : "roxo", L(r[1], r[2]), 0, 74 - i * 40, -4, 240, 34, () => { PP.method("SetInt", 2).invoke(S("TT2MOD_REGIAO"), i); PP.method("Save", 0).invoke(); abrirSalas(); }, { tam: 17 }));
+        NOMES_REG.forEach((r, i) => botaoUI(c, "Reg", r[0] === at ? "verde" : "roxo", L(r[1], r[2]) + (r[0] ? "" : " (" + nomeReg(regiaoAuto()) + ")"), 0, 74 - i * 40, -4, 240, 34, () => { PP.method("SetInt", 2).invoke(S("TT2MOD_REGIAO"), i); PP.method("Save", 0).invoke(); abrirSalas(); }, { tam: 17 }));
     }
     // ---- criar ----
     const podeValer = () => lista(jogador().method("get_activeParty").invoke()).filter(c => c.method("get_level").invoke() >= 5).length >= 3;   // regra do jogo: batalha de rating so aceita boneco de nivel 5 para cima
     const SO_NIVEL5 = () => L("Para valer rating o jogo pede 3 bonecos de nível 5 ou mais no time.", "Ranked battles need 3 figures at level 5 or higher on your team.");
     function escolherSala() {
         const w = ts; w.troca = true; w.j.fechar(); ts = null; const antes = janelas.length;
-        escolherModo(L("quem entrar", "whoever joins"), e => { const q = janelaSalas("TT2_Quem", 330, L("Quem pode entrar?", "Who can join?")), c = q.j.c; q.j.voltar = abrirSalas;
-            let vale = false; const op = (y, est, tit, sub, aberta) => { botaoUI(c, "Opcao", est, tit, 0, y, -4, 280, 40, () => criarSala(e, aberta, aberta && vale), { tam: 19 }); texto(c, "Sub", sub, 0, y - 29, -4, 300, 17, 12, 5, { cor: [0.85, 0.88, 1], min: 8 }); };
-            const mk = caixaMarcar(c, "Valer", L("Vale rating (só para sala aberta)", "Ranked (open rooms only)"), 0, -78, 280, () => { if (!vale && !podeValer()) { som("erro"); mudar(rodape, SO_NIVEL5()); return; } vale = !vale; som("clique"); ligar(mk, vale); }); ligar(mk, false); const rodape = texto(c, "Rodape", " ", 0, -122, -4, 310, 34, 13, 5, { quebra: true, min: 8, cor: [1, 0.6, 0.5] });
-            op(96, "verde", L("Todo mundo", "Everyone"), L("A sala aparece na lista", "The room shows up on the list"), true); op(20, "roxo", L("Só com código", "Only with a code"), L("Não aparece na lista. Você passa o código para o amigo", "Not on the list. You give the code to your friend"), false); });
+        escolherModo(L("quem entrar", "whoever joins"), e => { const q = janelaSalas("TT2_Quem", 404, L("Quem pode entrar?", "Who can join?")), c = q.j.c; q.j.voltar = abrirSalas;
+            let vale = false; const op = (y, est, tit, sub, aberta, amigos) => { botaoUI(c, "Opcao", est, tit, 0, y, -4, 280, 40, () => { if (amigos && !resumosAmigos().size) { som("erro"); return mudar(rodape, L("Você ainda não tem amigos na lista.", "You have no friends on your list yet.")); } if (e.modo === "pers" && e.ban.length && aberta && !amigos) return perguntar(L("Sem bloqueados", "No blocked figures"), L("Em sala aberta quem cria não pode bloquear bonecos, para ficar justo.\n\nCriar a sala sem os bloqueados?", "In open rooms the host can't block figures, to keep it fair.\n\nCreate the room without them?"), L("Criar", "Create"), L("Voltar", "Back"), () => { const x = persona(e.base, e.f, []); criarSala(x.base || x.f ? x : { modo: "normal" }, true, false); }, { h: 280, tam: 17, z: -470 });
+                criarSala(e, aberta, aberta && !amigos && vale, null, amigos); }, { tam: 19 }); texto(c, "Sub", sub, 0, y - 29, -4, 300, 17, 12, 5, { cor: [0.85, 0.88, 1], min: 8 }); };
+            const mk = caixaMarcar(c, "Valer", L("Vale rating (só para sala aberta)", "Ranked (open rooms only)"), 0, -116, 280, () => { if (e.modo === "pers") { som("erro"); mudar(rodape, L("Partida personalizada não vale rating.", "Custom matches are never ranked.")); return; } if (!vale && !podeValer()) { som("erro"); mudar(rodape, SO_NIVEL5()); return; } vale = !vale; som("clique"); ligar(mk, vale); }); ligar(mk, false); const rodape = texto(c, "Rodape", " ", 0, -160, -4, 310, 34, 13, 5, { quebra: true, min: 8, cor: [1, 0.6, 0.5] });
+            op(133, "verde", L("Todo mundo", "Everyone"), L("A sala aparece na lista", "The room shows up on the list"), true); op(57, "azul", L("Só amigos", "Friends only"), L("Aparece na lista só para quem é seu amigo", "Only your friends see it on the list"), true, true); op(-19, "roxo", L("Só com código", "Only with a code"), L("Não aparece na lista. Você passa o código para o amigo", "Not on the list. You give the code to your friend"), false); });
         if (janelas.length === antes) return; const volta = () => setTimeout(() => nativo(() => { if (ts || cena() !== "LegionOfDoomMode") return; if (janelas.some(x => x.escolha)) return volta(); abrirSalas(); }), 300); volta();   // fechou sem escolher: volta para a lista
     }
     function telaEspera(e, linha) {
@@ -2476,19 +2606,19 @@
         w.status = texto(c, "Status", linha, 0, -20, -4, 310, 40, 17, 5, { quebra: true, min: 9 }); botaoUI(c, "Cancelar", "vermelho", L("Cancelar", "Cancel"), 0, -74, -4, 170, 38, () => { if (w.j.voltar) w.j.voltar(); }, { tam: 18 }); return w;
     }
     async function dentroDaSala(vez, limite) { let fora = 0; for (const ini = Date.now(); Date.now() - ini < limite;) { await dorme(250); if (vez !== vezSala) throw new Desistiu(); const s = await naTela(estadoRede); if (s.sala) return true; if (s.pronto && ++fora > 8 || !s.con && ++fora > 12) return false; } return false; }
-    function criarSala(e, aberta, vale, fixo) {   // fixo: numero combinado antes (revanche)
+    function criarSala(e, aberta, vale, fixo, amigos) {   // fixo: numero combinado antes (revanche)
         const w = telaEspera(e, L("Criando a sala...", "Creating the room...")), vez = ++vezSala; (async () => {
-            const reg = await ligarRede(aberta ? regEscolhida() : "", vez); let cod = null;
+            const reg = await ligarRede(regEscolhida(), vez); let cod = null;
             for (let i = 0; i < 4 && !cod; i++) {
-                const c = fixo && i < 2 ? fixo : String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+                const c = amigos ? comeco(meuCodAmizade()) : fixo && i < 2 ? fixo : String(Math.floor(Math.random() * 10000)).padStart(4, "0");
                 await naTela(() => { const d = dados(); marcarMod(); foto.method("set_NickName", 1).invoke(d.method("get_PlayerName").invoke());
-                    T.memoria.salaNova = { aberta, props: { TT2E: etiqueta(e), TT2N: txt(d.method("get_PlayerName").invoke()) || "", TT2P: txt(d.method("get_PortraitSpriteName").invoke()) || "", TT2L: String(d.field("level").value), TT2R0: String(d.field("skillRating").value), TT2G: vale ? "1" : "0" } };
-                    rede2().method("CreateRoomForFriendBattle", 2).invoke(S("TT2S"), S("TT2S-" + c)); T.memoria.salaNova = null; T.memoria.minhaSala = null; });
-                if (await dentroDaSala(vez, 7000)) cod = c; else { log("sala nao criada, tentativa", i + 1, (await naTela(estadoRede)).st); await ligarRede(aberta ? regEscolhida() : "", vez); }
+                    T.memoria.salaNova = { aberta, props: { TT2F: resumoCod(txt(d.field("playerID").value)), TT2H: amigos ? curtosAmigos() : "", TT2E: etiqueta(e), TT2N: txt(d.method("get_PlayerName").invoke()) || "", TT2P: txt(d.method("get_PortraitSpriteName").invoke()) || "", TT2L: String(d.field("level").value), TT2R0: String(d.field("skillRating").value), TT2G: vale ? "1" : "0" } };
+                    rede2().method("CreateRoomForFriendBattle", 2).invoke(S("TT2S"), S((amigos ? "TT2A-" : "TT2S-") + c)); T.memoria.salaNova = null; T.memoria.minhaSala = null; });
+                if (await dentroDaSala(vez, 7000)) cod = c; else { log("sala nao criada, tentativa", i + 1, (await naTela(estadoRede)).st); await ligarRede(regEscolhida(), vez); }
             }
             if (!cod) throw new Error(L("Não consegui criar a sala. Tente de novo.", "Couldn't create the room. Try again."));
-            const ri = REGIOES.indexOf(reg); log("sala criada:", cod, reg, aberta ? "aberta" : "codigo", nomeModo(e));
-            nativo(() => { if (ts !== w) return; if (ri >= 0) { mudar(w.rot, L("Código da sala", "Room code")); mudar(w.cod, ri + cod); } dizer(aberta ? L("Sua sala está na lista. Esperando alguém entrar...", "Your room is on the list. Waiting for someone to join...") : L("Passe o código para o seu amigo. Esperando ele entrar...", "Give the code to your friend. Waiting for them to join...")); });
+            const ri = REGIOES.indexOf(reg); log("sala criada:", cod, reg, amigos ? "so amigos" : aberta ? "aberta" : "codigo", nomeModo(e));
+            nativo(() => { if (ts !== w) return; if (amigos) { mudar(w.rot, L("Código da sala (só amigos)", "Room code (friends only)")); mudar(w.cod, cod); return dizer(L("Seus amigos já veem a sua sala na lista. Esperando alguém entrar...", "Your friends can see your room on the list. Waiting for someone to join...")); } if (ri >= 0) { mudar(w.rot, L("Código da sala", "Room code")); mudar(w.cod, ri + cod); } dizer(aberta ? L("Sua sala está na lista. Esperando alguém entrar...", "Your room is on the list. Waiting for someone to join...") : L("Passe o código para o seu amigo. Esperando ele entrar...", "Give the code to your friend. Waiting for them to join...")); });
             await vigiarSala(vez, w);
         })().catch(x => erroSala(x, "criar"));
     }
@@ -2511,10 +2641,13 @@
             log("entrei na sala", n); nativo(() => { if (ts === w) dizer(L("Você entrou! Preparando a batalha...", "You're in! Getting the battle ready..."), VERDE); }); await vigiarSala(vez, w);
         })().catch(x => erroSala(x, "entrar"));
     }
-    function digitarCodigo() {
-        caixaCodigo({ tit: L("Código da sala", "Room code"), dica: L("Digite os 5 números que seu amigo passou", "Type the 5 numbers your friend gave you"), casas: 5, tipo: 4, max: 5, sim: L("Entrar", "Join"), limpa: t => t.replace(/\D/g, "").slice(0, 5),
-            estado: t => t.length < 5 ? [t ? L(`Falta${t.length < 4 ? "m" : ""} ${5 - t.length}`, `${5 - t.length} to go`) : L("Toque nas casas para digitar", "Tap the boxes to type"), t ? AMARELO : BRANCO, false] : REGIOES[Number(t[0])] ? [L("Tudo certo! Toque em Entrar", "All set! Tap Join"), [0.45, 1, 0.55], true] : [L("Esse código não existe", "That code doesn't exist"), [1, 0.5, 0.45], false],
-            fim: c => { if (ts && ts.lista) entrarNaSala("TT2S-" + c.slice(1), REGIOES[Number(c[0])]); } });
+    function digitarCodigo() {   // 5 numeros = sala comum (o primeiro diz a regiao); 4 letras e numeros = sala "so amigos", o comeco do codigo de amizade de quem criou
+        const comum = t => /^\d{5}$/.test(t), bom = [0.45, 1, 0.55], ruim = [1, 0.5, 0.45];
+        caixaCodigo({ tit: L("Código da sala", "Room code"), dica: L("O código que seu amigo passou", "The code your friend gave you"), casas: 5, tipo: 0, max: 14, sim: L("Entrar", "Join"), limpa: t => { const c = codLimpo(t); return /\D/.test(c.slice(0, 4)) ? c.slice(0, 4) : c.slice(0, 5); },
+            estado: t => { if (!t) return [L("Toque nas casas para digitar", "Tap the boxes to type"), BRANCO, false]; if (comum(t)) return REGIOES[Number(t[0])] ? [L("Tudo certo! Toque em Entrar", "All set! Tap Join"), bom, true] : [L("Esse código não existe", "That code doesn't exist"), ruim, false];
+                if (t.length === 4) { const a = amigoDoCodigo(t); if (a) return [L("Sala de ", "Room by ") + (txt(a.field("name").value) || "?") + L(". Toque em Entrar", ". Tap Join"), bom, true]; if (/\D/.test(t)) return [L("Só amigos entram, e esse código não é de um amigo seu", "Friends only, and this code isn't from a friend"), ruim, false]; }
+                const f = (/\D/.test(t) ? 4 : 5) - t.length; return [L(`Falta${f > 1 ? "m" : ""} ${f}`, `${f} to go`), AMARELO, false]; },
+            fim: c => { if (!ts || !ts.lista) return; if (comum(c)) entrarNaSala("TT2S-" + c.slice(1), REGIOES[Number(c[0])]); else entrarNaSala("TT2A-" + c.slice(0, 4), regEscolhida()); } });
     }
 
     // =====================================================================================================
@@ -2620,7 +2753,7 @@
         if (!v.length) texto(c, "Vazio", L("Nenhuma batalha ainda.\nElas aparecem aqui depois que você jogar online.", "No battles yet.\nThey show up here after you play online."), 0, 20, -4, 300, 80, 17, 5, { quebra: true, min: 9 });
         v.slice(pag * HL, pag * HL + HL).forEach((h, i) => {
             const y = 192 - i * HALT, l = vazio(c, "Batalha", 0, y, -2, 5), t = trans(l), m = typeof h.m === "number" ? MODIF.find(x => x.tipo === h.m) : null; sprite(t, "Fundo", h.v ? "multiplayermenu_friendslist_backing" : "multiplayermenu_friendslist_backing_red", 0, 0, 0, 330, HALT - 6, 5, [0.05, 0.18, 0.05, 0.18]); retrato(t, h.f, -136, 0, -2, 50);
-            texto(t, "Nome", h.n, -28, 21, -2, 156, 22, 17, 5, { alinha: 513, min: 8 }); if (m) icone(t, m.tipo, -98, 1, -3, 18); texto(t, "Modo", (m ? m.nome : h.m === "roleta" ? L("Aleatório", "Random") : h.m === "classico" ? L("Clássico", "Classic") : "Normal") + L(" - nível ", " - level ") + h.nv, m ? -17 : -28, 1, -2, m ? 134 : 156, 17, 12, 5, { alinha: 513, min: 7, cor: AMARELO });
+            texto(t, "Nome", h.n, -28, 21, -2, 156, 22, 17, 5, { alinha: 513, min: 8 }); if (m) icone(t, m.tipo, -98, 1, -3, 18); texto(t, "Modo", (m ? m.nome : h.m === "roleta" ? L("Aleatório", "Random") : h.m === "classico" ? CLASSICO.nome : h.m === "pers" ? L("Personalizada", "Custom") : "Normal") + L(" - nível ", " - level ") + h.nv, m ? -17 : -28, 1, -2, m ? 134 : 156, 17, 12, 5, { alinha: 513, min: 7, cor: AMARELO });
             texto(t, "Resultado", (h.v ? L("Vitória", "Win") : L("Derrota", "Loss")) + (h.vale ? "  " + (h.dr > 0 ? "+" : "") + h.dr + " rating" : "") + (h.dn > 0 ? L("  subiu de nível", "  level up") : ""), -28, -18, -2, 156, 18, 13, 5, { alinha: 513, min: 7, cor: h.v ? VERDE : [1, 0.62, 0.55] });
             const am = ehAmigo(h.id); if (!h.id) texto(t, "Sem", L("sem código", "no code"), 110, 0, -3, 86, 20, 12, 5, { cor: [0.75, 0.8, 0.75] });
             else botaoUI(t, "Ver", am ? "azul" : "roxo", am ? L("Amigo", "Friend") : L("Adicionar", "Add"), 110, 10, -3, 92, 30, () => { if (am) return som("erro"); pedirAmizade(h, () => abrirRecentes(pag)); }, { tam: 15 });
@@ -2763,7 +2896,17 @@
     }
 
     // na Legiao o jogo nao cura ninguem: depois de duas derrotas seguidas os 6 estavam mortos, o time ia vazio e o adversario ficava preso esperando
-    function curarTime() { try { const pl = jogador(), mortos = lista(pl.method("get_activeParty").invoke()).filter(c => c.method("get_isDead").invoke()).length; pl.method("HealActiveParty", 0).invoke(); if (mortos) log("time curado para o online, mortos:", mortos); } catch (e) { log("curar time", e); } }
+    // batalha que fechou fora do normal deixa botoes e barras ja destruidos "ouvindo" os bonecos: qualquer mudanca de vida dava erro, e as regras da partida seguinte nao entravam. Tira so quem ja foi destruido
+    function soltarMortos() {
+        const D = Il2Cpp.corlib.class("System.Delegate"), UO = C("UnityEngine.Object"); let n = 0;
+        for (const c of lista(jogador().method("get_activeParty").invoke())) for (const f of c.class.fields) {
+            if (f.isStatic || !/^System\.Action/.test(f.type.name)) continue; const v = c.field(f.name).value; if (!v || v.isNull()) continue;
+            const l = v.method("GetInvocationList", 0).invoke(), vivos = []; for (let i = 0; i < l.length; i++) { const d = l.get(i), a = d.field("m_target").value; if (a.isNull() || !UO.isAssignableFrom(a.class) || T.vivo(a)) vivos.push(d); } if (vivos.length === l.length) continue;
+            n += l.length - vivos.length; let r = null; for (const d of vivos) r = r ? D.method("Combine", 2).invoke(r, d) : d; c.field(f.name).value = r || NADA;
+        }
+        if (n) log("ouvintes da batalha anterior soltos:", n);
+    }
+    function curarTime() { try { soltarMortos(); } catch (e) { log("soltar", e); } try { const pl = jogador(), mortos = lista(pl.method("get_activeParty").invoke()).filter(c => c.method("get_isDead").invoke()).length; pl.method("HealActiveParty", 0).invoke(); if (mortos) log("time curado para o online, mortos:", mortos); } catch (e) { log("curar time", e); } }
     T.gancho("LegionOfDoomController", "OnEnable", 0, { sai() { nativo(curarTime); } });
     T.gancho("LegionOfDoomController", "OnEnable", 0, { sai() { nativo(() => { try { botaoSalas(); } catch (e) { log("botao salas", e); } }); } });
     nativo(() => { try { botaoSalas(); } catch (e) { log("botao salas", e); } }); paradas.push(() => { vezSala++; try { destruir(T.memoria.botaoSalas); const l = achar("LegionOfDoomController")[0]; if (l) arrumarTV(l, false); } catch (e) { } });
@@ -2772,7 +2915,7 @@
     //  AVISO DE ATUALIZACAO: a cada versao publicada, mudar VERSAO_MOD e por as novidades dela em NOVIDADES.
     //  Cada versao aparece uma vez so; quem pulou varias ve uma janela para cada, da mais antiga para a mais nova.
     // =====================================================================================================
-    const VERSAO_MOD = 15, NOVIDADES = {
+    const VERSAO_MOD = 16, NOVIDADES = {
         9: [["Trocador de Boneco: a troca agora aparece igual nos dois celulares.", "Fig Flipper: swaps now show the same on both phones."],
             ["Convites: se seu amigo já te convidou, o jogo pergunta antes de entrar.", "Invites: if your friend already invited you, the game asks first."],
             ["O jogo agora avisa quando o mod é atualizado.", "The game now tells you when the mod is updated."]],
@@ -2800,7 +2943,14 @@
             ["Corrigido: o Titã não fica mais correndo parado no lugar.", "Fixed: your Titan no longer gets stuck running in place."],
             ["Corrigido: a lista de missões que não abria, e ela não abre mais sozinha.", "Fixed: the mission list that would not open, and it no longer opens by itself."],
             ["Corrigido: a sala do Caçador de Marte trancada depois de concluir a missão pelo menu.", "Fixed: Martian Manhunter's room staying locked after completing the mission from the menu."],
-            ["Corrigido: pausar ou virar a tela durante a troca de sala ou de dia e noite.", "Fixed: pausing or rotating the screen during room changes or the day and night card."]]
+            ["Corrigido: pausar ou virar a tela durante a troca de sala ou de dia e noite.", "Fixed: pausing or rotating the screen during room changes or the day and night card."]],
+        16: [["Partida personalizada: escolha um modificador e as regras, como sem chips, sem acessórios ou sem paralisia. Os dois precisam da versão 16.", "Custom match: pick a modifier and the rules, like no chips, no accessories or no stuns. Both players need version 16."],
+            ["Tipo de batalha: o Aleatório agora fica dentro de Modificador, e o Clássico virou Raiz.", "Battle type: Random is now inside Modifier."],
+            ["Salas do mod: opção \"Só amigos\", com código fixo, e amigos em verde. Toque na sala para ver as regras.", "Mod rooms: \"Friends only\" option with a fixed code, and friends in green. Tap a room to see its rules.", true],
+            ["Salas do mod: quem está no mesmo país agora vê as mesmas salas.", "Mod rooms: players in the same country now see the same rooms.", true],
+            ["Legião: toque na telinha do seu código para copiar ou trocar.", "Legion: tap the screen with your code to copy or change it."],
+            ["O chip Antiparalisador saiu: agora é uma regra da partida personalizada.", "The Stun Blocker chip is gone: it's now a custom match rule."],
+            ["Corrigido: a batalha online que não começava depois de uma partida interrompida.", "Fixed: online battles not starting after an interrupted match."]]
     };
     const dono = () => !!T.memoria.apk && T.memoria.apk.tipo === "junto";
     let avisosLigados = true; paradas.push(() => { avisosLigados = false; });
@@ -2808,6 +2958,8 @@
     const telaLivre = () => { try { return !janelas.length && !emBatalha && /City/i.test(cena()) && semCarregar(); } catch (e) { return false; } };
     const vista = () => PP.method("GetInt", 2).invoke(S("TT2MOD_NOVIDADE"), 0), marcarVista = v => { PP.method("SetInt", 2).invoke(S("TT2MOD_NOVIDADE"), v); PP.method("Save", 0).invoke(); };
     const faltaVer = () => { const v = vista(); return Object.keys(NOVIDADES).map(Number).filter(n => n > v && n <= VERSAO_MOD).sort((a, b) => a - b).slice(-6); };
+    // versao vinda do PC (ao vivo) ainda esta em montagem: nao mostra nem marca como vista; a janela fica para quando a publicada chegar pelo site
+    const emMontagem = () => dono() && /^[0-9a-f]{12}$/.test(String(T.versao)) && !T.memoria.verNovidades;
     function mostrarNovidade() {
         const f = faltaVer(); if (!f.length) return; const v = f[0], mais = f.length > 1;
         const linhas = NOVIDADES[v].filter(n => !n[2] || dono()).map(n => "- " + L(n[0], n[1]));
@@ -2815,7 +2967,7 @@
         if (j) { naFrente(j); marcarVista(v); log("novidades da versao", v); }
     }
     function esperarNovidades() { setTimeout(() => nativo(() => { try {
-        if (!avisosLigados || !faltaVer().length) return; if (telaLivre()) mostrarNovidade(); esperarNovidades();
+        if (emMontagem() || !avisosLigados || !faltaVer().length) return; if (telaLivre()) mostrarNovidade(); esperarNovidades();
     } catch (e) { log("novidades", e); } }), 1500); }
     esperarNovidades();
     // caixinha no canto, some sozinha
@@ -2869,7 +3021,7 @@
         caixinha(L("Atualização pronta! Feche e abra o jogo para atualizar.", "Update ready! Close and reopen the game to update.") + (dono() ? `\n(${nao})` : ""), 8000); anotar(`pediu para reabrir (${nao})`); log("versao nova esperando o jogo reabrir:", c.v);
     } catch (e) { log("aviso de atualizacao", e); anotar("erro: " + (e.message || e)); } }), ms); olhar(3000); }
 
-    T.memoria.t = { animar, mostrarCodigo, novoServidor, iconeClassico, porCodigo, digitarCodigo, jaConvidou, CLASSICO, janela, pintarConvites, caixinha, soltarBonecos, fazerCodigo, abrirCodigo, ligarClassico, desligarClassico, meuCodigoTela, escolherServidor, SERVIDORES, aplicarTela, caixinha, abrirRecentes, chegouNaLegiao, lerHist, gravarHist, ehAmigo, cliques,  porQueNao, abrirMusicas, abrirSalas, criarSala, entrarNaSala, salas, estadoRede, telaSalas: () => ts, abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
+    T.memoria.t = { animar, mostrarNovidade: () => mostrarNovidade(), pintarSalas: () => pintarSalas(), escolherSala: () => escolherSala(), personalizar, verRegras, persona, linhasPers, bloqueado, escolherBase, escolherBloqueados, mostrarCodigo, novoServidor, iconeClassico, porCodigo, digitarCodigo, jaConvidou, CLASSICO, janela, pintarConvites, caixinha, soltarBonecos, fazerCodigo, abrirCodigo, ligarClassico, desligarClassico, meuCodigoTela, escolherServidor, SERVIDORES, aplicarTela, caixinha, abrirRecentes, chegouNaLegiao, lerHist, gravarHist, ehAmigo, cliques,  porQueNao, abrirMusicas, abrirSalas, criarSala, entrarNaSala, salas, estadoRede, telaSalas: () => ts, abrirChips, marcarMod, lerRegra, etiqueta, lerProp, tabela, temMod, prepararOnline, convidarAmigo, avisarHack, consertarBoneco, conferirSave, chipNovo, darChip, lerPontos, jogador, lista, convidarSimulado, escolherModo, escolherModificador, convites, pintarConvites, prepararRegra, resultadoRoleta, irParaBatalhaSimulada, MODIF, abrirMissoes, escolherDia, mudarDias, nativo, escolherServidor, trocarServidor, arrumarPausa, abrirEdicao, fecharEdicao, mexer, abrirSaves, botaoSaves, janelas, avisoVeterano, achar, goDe, trans, nome };   // para testar pelo PC
     if (achar("BattleController").length) { emBatalha = true; ajustarFator(); }
     for (const o of C("UnityEngine.Object").method("FindObjectsOfType", 1).invoke(C("DebugEditorOnly").type.object)) { const g = goDe(o); if (nome(g) !== "Debug") tratar(g); }
     // o botao ao lado de "Completar os tutoriais" sumia quando o mod era trocado com o menu fechado (objeto desligado nao aparece na busca de cima)
